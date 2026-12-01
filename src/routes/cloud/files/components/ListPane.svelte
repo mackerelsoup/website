@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { FileStat } from 'webdav';
+	import { enhance } from '$app/forms';
 	import { formatBytes, formatModified, parentPath } from '../format';
 
 	let {
@@ -89,7 +90,15 @@
 			{@const isSel = selected.has(f.filename)}
 			<div class="row" class:cursor={i === cursor} class:picked={isSel}>
 				{#if renaming === f.filename}
-					<form class="rename" method="POST" action="?/rename">
+					<form
+						class="rename"
+						method="POST"
+						action="?/rename"
+						use:enhance={() => async ({ update }) => {
+							await update();
+							oncancelRename();
+						}}
+					>
 						<input type="hidden" name="returnPath" value={path} />
 						<input type="hidden" name="path" value={f.filename} />
 						<input type="hidden" name="isDirectory" value={dir} />

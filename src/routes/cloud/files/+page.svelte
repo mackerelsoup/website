@@ -1,9 +1,11 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import type { FileStat } from 'webdav';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { UploadManager } from './upload.svelte';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { enhance } from '$app/forms';
 	import Modal from './folder-modal.svelte';
 	import Header from './components/Header.svelte';
 	import ParentPane from './components/ParentPane.svelte';
@@ -160,6 +162,13 @@
 		)?.requestSubmit();
 	}
 
+	// enhanced submit: no browser reload, so clear the transient state a reload used to wipe
+	const afterDelete: SubmitFunction = () => async ({ update }) => {
+		await update();
+		exitSelect();
+		sheetOpen = false;
+	};
+
 	async function copyLink() {
 		if (!cur || cur.type !== 'file') return;
 		const url = `${location.origin}/cloud/file?path=${encodeURIComponent(cur.filename)}`;
@@ -283,7 +292,7 @@
 	{#if data.requestState === 'pending'}
 		<p class="notice">folder request pending approval</p>
 	{:else if data.requestState === 'eligible'}
-		<form class="notice request" method="POST" action="?/requestFolder">
+		<form class="notice request" method="POST" action="?/requestFolder" use:enhance>
 			<label for="folder-request-name">request a folder:</label>
 			<input
 				id="folder-request-name"
@@ -388,12 +397,12 @@
 
 <!-- forms behind the delete confirm step; submitted via requestSubmit() or `form=` buttons -->
 {#if canEdit}
-	<form id="delete-one" method="POST" action="?/delete" hidden>
+	<form id="delete-one" method="POST" action="?/delete" use:enhance={afterDelete} hidden>
 		<input type="hidden" name="path" value={cur?.filename ?? ''} />
 		<input type="hidden" name="isDirectory" value={cur?.type === 'directory'} />
 		<input type="hidden" name="returnPath" value={data.path} />
 	</form>
-	<form id="delete-many" method="POST" action="?/deleteMany" hidden>
+	<form id="delete-many" method="POST" action="?/deleteMany" use:enhance={afterDelete} hidden>
 		<input type="hidden" name="returnPath" value={data.path} />
 		{#each (data.files as FileStat[]).filter((f) => selected.has(f.filename)) as f (f.filename)}
 			<input type="hidden" name="path" value={f.filename} />
