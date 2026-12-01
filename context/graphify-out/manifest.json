@@ -31,8 +31,8 @@
   },
   "drizzle/0000_rich_dust.sql": {
     "mtime": 1789812122.5798957,
-    "seen": 1796128651.489185,
-    "ast_hash": "",
+    "seen": 1796139864.1551955,
+    "ast_hash": "d764734dbb7e7ddd396fd782e8982c28",
     "semantic_hash": ""
   },
   "drizzle/meta/0000_snapshot.json": {
