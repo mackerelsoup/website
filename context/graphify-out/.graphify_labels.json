@@ -1,0 +1,15 @@
+{
+  "1": "Architecture & Design Docs",
+  "4": "File Browser Page",
+  "7": "Admin Page & Folder Modal",
+  "8": "ESLint & Svelte Config",
+  "11": "npm Scripts",
+  "12": "Postgres Compose Service",
+  "14": "TypeScript Config",
+  "15": "Vite & SvelteKit Build",
+  "17": "Runtime Dependencies",
+  "21": "Drizzle Kit Config",
+  "23": "Root Layout & Favicon",
+  "26": "ESLint Svelte Plugin",
+  "29": "Svelte Logo Asset"
+}

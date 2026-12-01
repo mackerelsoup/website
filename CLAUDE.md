@@ -1,3 +1,9 @@
+## Codebase context
+
+Read `context/README.md` first for codebase context. For structure and dependencies, consult the graph in `context/graphify-out/`. `GRAPHIFY_OUT` is set to that path in `.claude/settings.json`.
+
+**Maintenance:** when a change affects architecture, interfaces, conventions or decisions, update the relevant `context/` file in the same change, then run `graphify update .`.
+
 ## Agent skills
 
 ### Issue tracker

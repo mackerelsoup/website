@@ -1,0 +1,29 @@
+# Decisions
+
+Only decisions stated in docs or code comments. Rationale is quoted or paraphrased from the source.
+
+| Decision | Stated rationale | Source |
+|---|---|---|
+| Use Tailscale Serve identity headers as sole identity; drop `better-auth` | Trust boundary is already the tailnet; a second login layer adds complexity (user table, sessions, OAuth) without meaningful security and risks drifting from header identity. Consequence: headers are spoofable if the app is exposed any other way. | [ADR 0001](../docs/adr/0001-tailscale-identity-over-better-auth.md) |
+| `/cloud/admin` uses its own Basic credentials, independent of Tailscale identity and `isAdmin()` | A spoofed header cannot alone reach the provisioning tool; dashboard access is not coupled to the allowlist. Gate matches `event.route.id` so encoded paths cannot bypass; unset env vars lock it. | [ADR 0002](../docs/adr/0002-admin-dashboard-basic-auth.md), [admin-auth.ts](../src/lib/server/admin-auth.ts) |
+| Hash both sides before `timingSafeEqual`; compute both halves before combining | Equal-length buffers; timing does not reveal which half was wrong | comments in [admin-auth.ts](../src/lib/server/admin-auth.ts) |
+| General Grants do not cascade; personal Grants do | Example given: a general view grant on `/cloud` must not cover `/cloud/temp` | comments in [permissions.ts](../src/lib/server/permissions.ts); [CONTEXT.md](../CONTEXT.md) |
+| Most specific (longest) folder path wins regardless of rank | e.g. `/cloud` is view-only but a user may have edit on a deeper folder | comments in [permissions.ts](../src/lib/server/permissions.ts) |
+| Stream chunks directly to WebDAV; never assemble one temp file | No combined file is written; bytes flow through | comments in [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts); [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| Atomic `claimFinalize` | Sync check-and-set is atomic on Node's event loop so two concurrent last-chunk requests cannot both write | comment in [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
+| `markDone` keeps a lightweight record | A retried last chunk gets `finalized: true` instead of a 404 | comment in [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
+| Reject out-of-range chunk indices; `isComplete` checks holes | Garbage index would inflate the count and corrupt assembly | comments in [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
+| 30 min TTL for transfers and sessions | Longer than a stalled upload | comments in [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
+| SSE session created on demand | The client opens SSE before init runs | comment in [upload-state.ts](../src/lib/server/upload-state.ts) |
+| Separate `uploadId` (SSE) and deterministic `transferId` (resume) | Re-uploading the same file resumes instead of duplicating | [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| Client must close EventSource on complete/error | Otherwise native auto-reconnect replays history and loops the UI | [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| `finalizeFile` reports errors via SSE, does not throw | Route never 500s mid-upload | [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| `moveItem` via raw fetch with `http:` Destination | Apache expects http internally | comment in [webdav.ts](../src/lib/webdav.ts) |
+| `Readable.from` forced out of objectMode | Object mode breaks fetch's binary body handling | comment in [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
+| Disk-space CORS wildcard | Let a dev server read the deployed host's numbers | [ARCHITECTURE.md](../ARCHITECTURE.md), comment in the endpoint |
+| Fallbacks for `crypto.subtle` / `randomUUID` and `execCommand` copy | Site may be served over plain http | comments in [upload-constants.ts](../src/lib/upload-constants.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
+| Sibling filter takes injected `canSee` | Testable without a database; parent pane must not leak inaccessible Folders | [siblings.ts](../src/lib/server/siblings.ts); [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| `deleteMany` checks `edit` on every path up front | A bulk delete never half-applies on permission failure | [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| Approve uses a status guard; re-validates inside the transaction | Double-click or concurrent approve must not double-provision | comments in [folder-admin.ts](../src/lib/server/folder-admin.ts) |
+| Baseline migration after `db:push` must be marked applied | Existing push-created DBs | header in [0000_rich_dust.sql](../drizzle/0000_rich_dust.sql) |
+| Single-process in-memory upload state | `adapter-node` runs one process | [ARCHITECTURE.md](../ARCHITECTURE.md) |

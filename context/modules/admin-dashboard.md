@@ -1,0 +1,23 @@
+# Admin dashboard
+
+**Purpose:** `/cloud/admin`, gated by HTTP Basic ([ADR 0002](../../docs/adr/0002-admin-dashboard-basic-auth.md)); approve or deny Folder Requests and manage Grants.
+
+## Files
+
+- [+page.server.ts](../../src/routes/cloud/admin/+page.server.ts), [+page.svelte](../../src/routes/cloud/admin/+page.svelte)
+- [folder-admin.ts](../../src/lib/server/folder-admin.ts), [permissions.ts](../../src/lib/server/permissions.ts), [protected-roots.ts](../../src/lib/server/protected-roots.ts)
+
+## Interfaces
+
+- Load: `requests` (pending, oldest first), `folders` (sorted by path), `grants` (`id, path, login|null, access`; a missing folder shows `?`).
+- Actions: `approve (id, path)`, `deny (id)`, `revoke (id)`, `grant (path, login, access)`. Errors become `fail(400, { message })`; success returns `{ success: true }`.
+
+## Behavior
+
+- The approve path input is prefilled `/<requestedName>` and editable; the admin-supplied path is what gets provisioned.
+- Deny and revoke confirm with browser `confirm()`; a single `pending` flag disables all buttons during a submit.
+- `grant` requires a login, so it cannot create General Grants (how they are seeded is unclear).
+
+## Gotchas
+
+- Protection rests entirely on the hook gate; actions have no separate check. `idOf` uses `Number(...)` with no NaN check.

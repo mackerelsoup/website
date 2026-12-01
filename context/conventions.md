@@ -1,0 +1,44 @@
+# Conventions
+
+## Stack
+
+SvelteKit 2 + Svelte 5 runes, `adapter-node` ([svelte.config.js](../svelte.config.js)), Vite 7 ([vite.config.ts](../vite.config.ts)), Tailwind 4 + SCSS, Drizzle + Postgres, `webdav` client, Bun for package management and tests ([package.json](../package.json)).
+
+## Code patterns
+
+- Identity is `locals.tailscaleIdentity?.login`; every route calls `getAccessLevel` itself.
+- Pages deny via 303 to `/cloud/no-access`; actions and endpoints use `fail` / `error` / status codes.
+- Paths go through `normalizePath`; folder names through `validateFolderName` / `validateFolderPath`. Validators return `{ ok, ... }` unions; policy `assert*` functions throw user-presentable `Error`s, which the admin actions convert to `fail(400)`.
+- Dependency injection for testability: `visibleSiblings` takes `canSee`; `grantAccess` takes a `tx`.
+- Idempotency: `createChunkTransfer` returns existing entries, `claimFinalize` is a sync flag, `markDone` keeps a tombstone, approve uses a status-guarded UPDATE and `onConflictDoNothing`.
+- Cleanup is opportunistic (on upload init), not timer-based.
+- Server-only code lives in `src/lib/server/`; client-safe shared code in `src/lib/`.
+
+## Svelte 5
+
+Runes throughout: `$props`, `$state`, `$derived`, `$effect`, `$effect.pre`, `$bindable`. Callback props named `onxxx`. Snippets only via `{@render children()}`. Reactive classes live in `.svelte.ts` ([upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts)). Sets in `$state` are replaced, not mutated. Components are PascalCase except [folder-modal.svelte](../src/routes/cloud/files/folder-modal.svelte).
+
+## Styling
+
+Scoped `<style lang="scss">` with CSS custom properties; Tailwind is imported ([layout.css](../src/routes/layout.css)) but utility classes appear mainly in Offline.svelte. Two palettes: global tokens in layout.css (admin, no-access) and the files page `--m-*` palette on `.files`. Monospace terminal look, unicode glyphs and inline SVG rather than an icon library. Responsive switch at 900 px. Prettier: tabs, single quotes, no trailing commas, width 100 ([.prettierrc](../.prettierrc)); some files are mixed. ESLint flat config: [eslint.config.js](../eslint.config.js).
+
+## Testing
+
+`bun test`, pure functions only. Existing: [admin-auth.test.ts](../src/lib/server/admin-auth.test.ts), [path-utils.test.ts](../src/lib/server/path-utils.test.ts), [protected-roots.test.ts](../src/lib/server/protected-roots.test.ts), [siblings.test.ts](../src/lib/server/siblings.test.ts), [format.test.ts](../src/routes/cloud/files/format.test.ts) (not `formatDuration`). Not tested: permissions, upload pipeline, webdav, folder-admin, routes.
+
+## Scripts (package.json)
+
+`dev`, `build`, `preview`, `check`, `lint` (prettier check + eslint), `format`, `test` (`bun test`), `db:start` (docker compose up), `db:push`, `db:generate`, `db:migrate`, `db:studio`. Deploy: [deploy.ps1](../deploy.ps1).
+
+## Environment variable names
+
+| Name | Use | Read |
+|---|---|---|
+| `DATABASE_URL` | Postgres | runtime |
+| `WEBDAV_URL`, `WEBDAV_PASSWORD` | storage | build-time (static) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | dashboard Basic auth | runtime |
+| `TAILSCALE_OAUTH_CLIENT`, `TAILSCALE_OAUTH_PASSWORD` | dead OAuth helper, but imported so required at build | build-time (static) |
+| `ORIGIN` | adapter-node | runtime |
+| `GRAPHIFY_OUT` | graph output dir | tooling |
+
+Leftovers in [.env.example](../.env.example): `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
