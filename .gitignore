@@ -21,3 +21,11 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# graphify: commit only shared outputs
+context/graphify-out/*
+!context/graphify-out/graph.json
+!context/graphify-out/GRAPH_REPORT.md
+!context/graphify-out/manifest.json
+!context/graphify-out/.graphify_labels.json*
+.claude/settings.local.json
