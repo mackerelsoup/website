@@ -7,6 +7,11 @@ export function isProtectedRoot(path: string): boolean {
 	return PROTECTED_ROOTS.has(normalizePath(path));
 }
 
+/** Rename and delete need `edit`, and never apply to a Protected Root itself. */
+export function canModify(level: string | null, path: string): boolean {
+	return level === 'edit' && !isProtectedRoot(path);
+}
+
 function assertNotProtectedRoot(path: string, action: string): void {
 	if (isProtectedRoot(path)) {
 		throw new Error(`${normalizePath(path)} is a Protected Root and cannot ${action}`);

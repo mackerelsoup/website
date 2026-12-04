@@ -3,7 +3,8 @@ import type { PageServerLoad, Actions } from './$types';
 import { listDirectory, moveItem, deleteItem, exists, createDirectory,  } from '$lib/webdav';
 import { redirect, fail, isActionFailure } from '@sveltejs/kit';
 import { getAccessLevel, isAdmin } from '$lib/server/permissions';
-import { validateFolderName } from '$lib/server/path-utils';
+import { isValidItemName, validateFolderName } from '$lib/server/path-utils';
+import { canModify } from '$lib/server/protected-roots';
 import { visibleSiblings } from '$lib/server/siblings';
 import { db } from '$lib/server/db';
 import { folderPermission, folderRequest } from '$lib/server/db/schema';
@@ -17,8 +18,8 @@ function denyRedirect(path: string): never {
 	throw redirect(303, `/cloud/no-access?path=${encodeURIComponent(path)}`);
 }
 
-async function requireAccess(login: string | undefined | null, path: string) {
-	if (!(await getAccessLevel(login, path))) {
+async function requireModify(login: string | undefined | null, path: string) {
+	if (!canModify(await getAccessLevel(login, path), path)) {
 		denyRedirect(path);
 	}
 }
@@ -86,7 +87,8 @@ export const actions: Actions = {
 		const returnPath = form.get('returnPath') as string;
 		const isDirectory = form.get('isDirectory') === 'true';
 
-		await requireAccess(locals.tailscaleIdentity?.login, path);
+		await requireModify(locals.tailscaleIdentity?.login, path);
+		if (!isValidItemName(newName)) return fail(400, { message: 'Invalid name' });
 
 		const dir = path.substring(0, path.lastIndexOf('/'));
 		const newPath = `${dir}/${newName}`;
@@ -102,9 +104,7 @@ export const actions: Actions = {
 		const returnPath = form.get('returnPath') as string;
 		const isDirectory = form.get('isDirectory') === 'true';
 
-		if (!(await getAccessLevel(locals.tailscaleIdentity?.login, path))) {
-			denyRedirect(path);
-		}
+		await requireModify(locals.tailscaleIdentity?.login, path);
 
 		await deleteItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path, isDirectory);
 
@@ -122,7 +122,7 @@ export const actions: Actions = {
 		// some files vanish and others silently don't (due to a denied path) is worse
 		// than failing the whole batch up front.
 		const accessLevels = await Promise.all(paths.map((p) => getAccessLevel(login, p)));
-		if (accessLevels.some((level) => level !== 'edit')) {
+		if (accessLevels.some((level, i) => !canModify(level, paths[i]))) {
 			return fail(403, { message: 'Forbidden: no access to one or more selected items' });
 		}
 
