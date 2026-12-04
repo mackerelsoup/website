@@ -21,6 +21,11 @@ export interface ChunkTransfer {
 
 const transfers = new Map<string, ChunkTransfer>()
 
+/** The client-supplied id names a directory that is later rm -rf'd, so only hex gets through. */
+export function isValidTransferId(id: unknown): id is string {
+	return typeof id === 'string' && /^[0-9a-f]{8,64}$/.test(id)
+}
+
 // idempotent: returns existing entry if transferId already seen
 export async function createChunkTransfer(meta: {
 	transferId: string; destPath: string; filename: string
