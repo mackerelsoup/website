@@ -47,6 +47,11 @@ export async function deleteItem(url: string, username: string, password: string
   await client.deleteFile(target);
 }
 
+/** Percent-encode each segment of a storage path for a hand-built request URL. */
+export function encodePath(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
 export async function moveItem(url: string, username: string, password: string, from: string, to: string, isDirectory = false): Promise<void> {
   const fromPath = isDirectory && !from.endsWith('/') ? `${from}/` : from;
   const toPath = isDirectory && !to.endsWith('/') ? `${to}/` : to;
@@ -56,11 +61,11 @@ export async function moveItem(url: string, username: string, password: string, 
 
   const auth = Buffer.from(`${username}:${password}`).toString('base64');
 
-  const res = await fetch(`${base}${fromPath}`, {
+  const res = await fetch(`${base}${encodePath(fromPath)}`, {
     method: 'MOVE',
     headers: {
       Authorization: `Basic ${auth}`,
-      Destination: `${destBase}${toPath}`,
+      Destination: `${destBase}${encodePath(toPath)}`,
       Overwrite: 'F'
     }
   });
