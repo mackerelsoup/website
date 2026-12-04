@@ -4,8 +4,10 @@
 
 ## Files
 
-- [webdav.ts](../../src/lib/webdav.ts) - `getClient`, `listDirectory`, `readFile`, `writeFileStream(..., onProgress?)`, `deleteItem`, `moveItem`, `createDirectory`, `exists`. Every function takes `(url, username, password, ...)` explicitly.
+- [webdav.ts](../../src/lib/webdav.ts) - `getClient`, `listDirectory`, `readFile`, `readFileStream(..., signal)`, `writeFileStream(..., onProgress?)`, `deleteItem`, `moveItem`, `createDirectory`, `exists`. Every function takes `(url, username, password, ...)` explicitly.
 - [cloud/file/+server.ts](../../src/routes/cloud/file/+server.ts) - streaming download proxy.
+- [download.ts](../../src/lib/server/download.ts) (+ [test](../../src/lib/server/download.test.ts)) - `prepareDownload(paths, storage, canView)`: a download (name, stream) or a refusal naming the selected items.
+- [files/download/+server.ts](../../src/routes/cloud/files/download/+server.ts) - POST endpoint around it.
 - [cloud/+page.server.ts](../../src/routes/cloud/+page.server.ts) - health check via `exists('/')`.
 - [cloud/files/+page.server.ts](../../src/routes/cloud/files/+page.server.ts) - listing, rename, delete, createFolder.
 
@@ -14,6 +16,7 @@
 - `moveItem` uses a raw `fetch` with `MOVE` and `Overwrite: F`, and rewrites the Destination scheme to `http:` (comment: Apache expects http internally). Paths are not URL-encoded there.
 - `writeFileStream` can report bytes written via a pass-through stream.
 - Download proxy: needs any access; forwards `Range`, `If-None-Match`, `If-Modified-Since`; passes through 200/206/304; upstream 404 gives 404, other failures 502; sets inline disposition and `Cache-Control: private, max-age=300`; uses `encodeURI` on the path.
+- Selection download: rejects traversal paths first, then checks access on every entry (8 at a time) before any byte is sent; one inaccessible entry refuses everything. Item types come from the parent listing. One file is sent as is, anything else as an uncompressed zip streamed by `client-zip` (a dev dependency, so the build bundles it). The stream opens storage on first read, errors if a read fails, and aborts the read on cancel.
 - Config: `WEBDAV_URL`, `WEBDAV_PASSWORD` (build-time). The username `homelab` is a constant duplicated in several files (see [open-questions.md](../open-questions.md)).
 
 ## Gotchas

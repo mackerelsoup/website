@@ -22,6 +22,7 @@ Module docs: [auth-and-identity](modules/auth-and-identity.md), [permissions](mo
 | `/cloud` | WebDAV health check; redirects to `/cloud/files` if reachable, else offline scene ([+page.server.ts](../src/routes/cloud/+page.server.ts)) |
 | `/cloud/files` | Browser load and actions: requestFolder, rename, delete, deleteMany, createFolder ([+page.server.ts](../src/routes/cloud/files/+page.server.ts)) |
 | `/cloud/files/upload/init` (POST), `/chunk` (PUT), `/cloud/files/upload-progress` (GET, SSE) | Upload API: [init](../src/routes/cloud/files/upload/init/+server.ts), [chunk](../src/routes/cloud/files/upload/chunk/+server.ts), [progress](../src/routes/cloud/files/upload-progress/+server.ts) |
+| `/cloud/files/download` (POST) | Download a selection; `?check` only reports a refusal ([+server.ts](../src/routes/cloud/files/download/+server.ts)) |
 | `/cloud/file` | Streaming download proxy ([+server.ts](../src/routes/cloud/file/+server.ts)) |
 | `/cloud/api/disk-space` | Disk JSON ([+server.ts](../src/routes/cloud/api/disk-space/+server.ts)) |
 | `/cloud/admin` | Basic-auth dashboard ([+page.server.ts](../src/routes/cloud/admin/+page.server.ts)) |
@@ -34,7 +35,7 @@ Module docs: [auth-and-identity](modules/auth-and-identity.md), [permissions](mo
 3. Pages deny by 303 redirect to `/cloud/no-access`; endpoints and actions use `error` / `fail` / status codes.
 4. Allowed requests go to WebDAV (file I/O) and/or Drizzle (permissions, folder requests).
 
-Required level per caller (from code): `/cloud/files` load: any. `rename`, `delete`: any (view suffices). `deleteMany`, `createFolder`, upload init and chunk: `edit`. `/cloud/file`: any.
+Required level per caller (from code): `/cloud/files` load: any. `rename`, `delete`: any (view suffices). `deleteMany`, `createFolder`, upload init and chunk: `edit`. `/cloud/file`: any. `/cloud/files/download`: any, on every entry including directory contents.
 
 ## Upload pipeline (end to end)
 

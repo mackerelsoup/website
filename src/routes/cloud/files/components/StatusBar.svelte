@@ -11,7 +11,8 @@
 					['space', 'toggle'],
 					['shift+j/k', 'range'],
 					['a', 'all'],
-					['d', 'delete'],
+					['s', 'download'],
+					...(canEdit ? [['d', 'delete']] : []),
 					['esc', 'exit']
 				]
 			: mode === 'upload'
@@ -24,12 +25,9 @@
 						['j/k', 'move'],
 						['l', 'open'],
 						['h', 'up'],
-						...(canEdit
-							? [
-									['space', 'select'],
-									['u', 'upload']
-								]
-							: []),
+						['space', 'select'],
+						['s', 'download'],
+						...(canEdit ? [['u', 'upload']] : []),
 						['/', 'filter'],
 						['?', 'help']
 					]

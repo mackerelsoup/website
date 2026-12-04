@@ -16,6 +16,21 @@ export async function readFile(url: string, username: string, password: string, 
   return client.getFileContents(path, { format: "text" }) as Promise<string>;
 }
 
+/** Raw byte stream of a file. Rejects if it cannot be opened; `signal` cancels the read. */
+export async function readFileStream(
+  url: string, username: string, password: string, path: string, signal: AbortSignal
+): Promise<ReadableStream<Uint8Array>> {
+  const auth = Buffer.from(`${username}:${password}`).toString('base64');
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  const res = await fetch(`${url.replace(/\/$/, '')}${encoded}`, {
+    // identity: a transparently decompressed body would not match the file's listed size
+    headers: { Authorization: `Basic ${auth}`, 'Accept-Encoding': 'identity' },
+    signal
+  });
+  if (!res.ok || !res.body) throw new Error(`Read failed: ${res.status} ${res.statusText}`);
+  return res.body;
+}
+
 export async function writeFileStream(
   url: string, username: string, password: string, path: string, content: Readable,
   onProgress?: (bytesWritten: number) => void

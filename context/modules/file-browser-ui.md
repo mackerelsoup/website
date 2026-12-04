@@ -4,7 +4,7 @@
 
 ## Files
 
-- [+page.svelte](../../src/routes/cloud/files/+page.svelte) - orchestrator: page state, global keydown handler, delete and copy-link logic, creates `UploadManager`, defines the `--m-*` palette on `.files`.
+- [+page.svelte](../../src/routes/cloud/files/+page.svelte) - orchestrator: page state, global keydown handler, delete, download and copy-link logic, creates `UploadManager`, defines the `--m-*` palette on `.files`.
 - Components in [components/](../../src/routes/cloud/files/components/): [ListPane](../../src/routes/cloud/files/components/ListPane.svelte), [PreviewPane](../../src/routes/cloud/files/components/PreviewPane.svelte), [ParentPane](../../src/routes/cloud/files/components/ParentPane.svelte), [UploadBlock](../../src/routes/cloud/files/components/UploadBlock.svelte), [SelectBlock](../../src/routes/cloud/files/components/SelectBlock.svelte), [StatusBar](../../src/routes/cloud/files/components/StatusBar.svelte), [HelpOverlay](../../src/routes/cloud/files/components/HelpOverlay.svelte), [Header](../../src/routes/cloud/files/components/Header.svelte), [DiskGauge](../../src/routes/cloud/files/components/DiskGauge.svelte).
 - [folder-modal.svelte](../../src/routes/cloud/files/folder-modal.svelte) - native dialog for new folder (client validation mirrors server).
 - [format.ts](../../src/routes/cloud/files/format.ts) (+ [test](../../src/routes/cloud/files/format.test.ts)) - pure helpers.
@@ -24,13 +24,15 @@ The global handler ignores ctrl/meta/alt, an open modal, and typing in inputs.
 | `k` / Down, `j` / Up | cursor down / up (inverted vs vim) |
 | `l`, `o`, Enter; `h`, Backspace | open; parent |
 | `/`, `?`, `y`, `p`, Esc | filter, help, copy link, pause/resume upload, layered dismiss |
-| `K` / `J` | extend range selection down / up (selection applies only with `edit`; otherwise they just move the cursor) |
-| edit only: space, `a`, `u`, `U`, `r`, `d`, `n` | toggle select, select all visible, upload files / folder, rename, delete, new folder |
+| `K` / `J` | extend range selection down / up |
+| space, `a`, `s` | toggle select, select all visible, download the selection or highlighted item |
+| edit only: `u`, `U`, `r`, `d`, `n` | upload files / folder, rename, delete, new folder |
 | while confirming delete | `y` or Enter confirms; any other key cancels |
 
 ## Behavior
 
 - Rows: folders first, then `localeCompare`; case-insensitive substring filter. Selection is keyed by filename in a replaced `Set`. An `$effect.pre` on `data.path` resets transient state.
+- Download: a `?check` fetch shows refusals in the page, then a native form POST into a hidden iframe lets the browser save the file. The selection stays.
 - 900 px breakpoint: single column, preview becomes a bottom sheet, mobile/desktop duplicates of upload and select blocks.
 - Image preview via `/cloud/file`; preloads up to 2 neighbour images each side. Copy link falls back to `execCommand` for plain http.
 

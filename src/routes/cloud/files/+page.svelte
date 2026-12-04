@@ -58,6 +58,10 @@
 	let helpOpen = $state(false);
 	let sheetOpen = $state(false); // bottom-sheet preview on narrow screens
 	let copied = $state(false);
+	let downloading = $state(false); // the access check before a download is running
+	let downloadPaths = $state<string[]>([]);
+	let downloadError = $state('');
+	let downloadForm: HTMLFormElement | undefined = $state();
 	let showModal = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
 	let folderInput: HTMLInputElement | undefined = $state();
@@ -83,6 +87,7 @@
 		renaming = null;
 		confirming = false;
 		sheetOpen = false;
+		downloadError = '';
 	});
 
 	function exitSelect() {
@@ -119,7 +124,7 @@
 	async function move(delta: number, extend = false) {
 		if (!rows.length) return;
 		const to = Math.max(0, Math.min(cursor + delta, rows.length - 1));
-		if (extend && canEdit) {
+		if (extend) {
 			if (!selecting) enterSelect();
 			if (anchor === null) {
 				anchor = cursor;
@@ -168,6 +173,32 @@
 		exitSelect();
 		sheetOpen = false;
 	};
+
+	// Ask first so a refusal shows here, then let the browser save the file natively.
+	async function download() {
+		const paths = selecting ? [...selected] : cur ? [cur.filename] : [];
+		if (!paths.length || downloading) return;
+		downloading = true;
+		downloadError = '';
+		downloadPaths = paths;
+		try {
+			await tick();
+			const res = await fetch('/cloud/files/download?check', {
+				method: 'POST',
+				body: new FormData(downloadForm)
+			});
+			if (res.ok) downloadForm?.submit();
+			else if (res.status === 403) {
+				const { refused }: { refused: string[] } = await res.json();
+				const names = refused.map((p) => p.split('/').pop()).join(', ');
+				downloadError = `nothing downloaded: no access to ${names}, or to something inside`;
+			} else downloadError = 'download failed';
+		} catch {
+			downloadError = 'download failed';
+		} finally {
+			downloading = false;
+		}
+	}
 
 	async function copyLink() {
 		if (!cur || cur.type !== 'file') return;
@@ -244,13 +275,12 @@
 				return run(() => (helpOpen = true));
 			case 'y':
 				return run(copyLink);
+			case 's':
+				return run(download);
 			case 'p':
 				if (upload.phase === 'uploading')
 					run(() => (upload.paused ? upload.resume() : upload.pause()));
 				return;
-		}
-		if (!canEdit) return;
-		switch (key) {
 			case ' ':
 				return run(() => {
 					if (!selecting) enterSelect();
@@ -261,6 +291,9 @@
 					if (!selecting) enterSelect();
 					selected = new Set(rows.map((f) => f.filename));
 				});
+		}
+		if (!canEdit) return;
+		switch (key) {
 			case 'u':
 				return run(() => fileInput?.click());
 			case 'U':
@@ -309,18 +342,31 @@
 		<p class="notice" class:bad={!form.success} role="status">{form.message}</p>
 	{/if}
 
-	{#if canEdit && !data.error}
+	{#if downloading}
+		<p class="notice" role="status">preparing download…</p>
+	{:else if downloadError}
+		<p class="notice bad" role="alert">{downloadError}</p>
+	{/if}
+
+	{#if !data.error}
 		<div class="toolbar">
 			{#if selecting}
 				<button type="button" onclick={exitSelect}>cancel</button>
 				{#if selected.size > 0}
-					<button type="button" class="danger" onclick={askDelete}>delete ({selected.size})</button>
+					<button type="button" onclick={download}>download ({selected.size})</button>
+					{#if canEdit}
+						<button type="button" class="danger" onclick={askDelete}
+							>delete ({selected.size})</button
+						>
+					{/if}
 				{/if}
 			{:else}
 				<button type="button" onclick={enterSelect}>select</button>
-				<button type="button" onclick={() => fileInput?.click()}>upload files</button>
-				<button type="button" onclick={() => folderInput?.click()}>upload folder</button>
-				<button type="button" onclick={() => (showModal = true)}>new folder</button>
+				{#if canEdit}
+					<button type="button" onclick={() => fileInput?.click()}>upload files</button>
+					<button type="button" onclick={() => folderInput?.click()}>upload folder</button>
+					<button type="button" onclick={() => (showModal = true)}>new folder</button>
+				{/if}
 			{/if}
 		</div>
 	{/if}
@@ -333,6 +379,8 @@
 					count={selected.size}
 					bytes={selectedBytes}
 					{confirming}
+					{canEdit}
+					ondownload={download}
 					oncancel={() => (confirming ? (confirming = false) : exitSelect())}
 					ondelete={askDelete}
 				/>
@@ -377,8 +425,9 @@
 				onopen={() => open()}
 				onrename={startRename}
 				oncopy={copyLink}
+				ondownload={download}
 				ondelete={askDelete}
-				oncancelConfirm={() => (confirming = false)}
+				oncancel={() => (confirming ? (confirming = false) : exitSelect())}
 				onclose={() => {
 					sheetOpen = false;
 					confirming = false;
@@ -394,6 +443,29 @@
 		<HelpOverlay {canEdit} onclose={() => (helpOpen = false)} />
 	{/if}
 </div>
+
+<!-- downloads go through a hidden frame, so a late failure cannot navigate away from this page -->
+<form
+	bind:this={downloadForm}
+	method="POST"
+	action="/cloud/files/download"
+	target="download-frame"
+	hidden
+>
+	{#each downloadPaths as path (path)}
+		<input type="hidden" name="path" value={path} />
+	{/each}
+</form>
+<!-- a saved file never loads a document here; anything other than the initial blank one is an error -->
+<iframe
+	name="download-frame"
+	title="download"
+	hidden
+	onload={(e) => {
+		const frame = e.currentTarget as HTMLIFrameElement;
+		if (frame.contentDocument?.URL !== 'about:blank') downloadError = 'download failed';
+	}}
+></iframe>
 
 <!-- forms behind the delete confirm step; submitted via requestSubmit() or `form=` buttons -->
 {#if canEdit}
