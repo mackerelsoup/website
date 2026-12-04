@@ -8,10 +8,12 @@ export function normalizePath(path: string): string {
 
 /**
  * True if `s` holds something the webdav library turns into a separator after our checks have
- * run: a double backslash or its internal placeholder. A single backslash is fine.
+ * run: a double backslash or its internal placeholders. A single backslash is fine. The
+ * placeholder is matched without its leading '__', because the one the library inserts for a
+ * preceding '/' can supply it.
  */
 export function hasRawSeparator(s: string): boolean {
-	return s.includes('\\\\') || s.includes('__PATH_SEPARATOR_');
+	return s.includes('\\\\') || s.includes('PATH_SEPARATOR_');
 }
 
 /**

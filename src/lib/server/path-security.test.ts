@@ -39,6 +39,14 @@ test('rejects strings the webdav library would turn into separators', () => {
 	expect(validateFolderName('a__PATH_SEPARATOR_POSIX__b')).toMatchObject({ ok: false });
 });
 
+test('rejects a placeholder completed by the library after a slash', () => {
+	const s = 'PATH_SEPARATOR_WINDOWS__x';
+	expect(isSafePath(`/mine/${s}`)).toBe(false);
+	expect(isValidItemName(s)).toBe(false);
+	expect(resolveUploadPath('/mine', s)).toBeNull();
+	expect(validateFolderName(s)).toMatchObject({ ok: false });
+});
+
 test('resolveUploadPath rejects bad segments and keeps nested names', () => {
 	for (const f of ['../theirs//../mine/f', 'x/..', '/f', '']) {
 		expect([f, resolveUploadPath('/mine', f)]).toEqual([f, null]);
