@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import {
-	createChunkTransfer, receivedChunks, isComplete, cleanupStaleTransfers
+	createChunkTransfer, receivedChunks, isComplete, cleanupStaleTransfers, isValidTransferId
 } from '$lib/server/chunk-transfer'
 import { createUploadSession, cleanupStaleSessions } from '$lib/server/upload-state'
 import { finalizeFile } from '$lib/server/finalize-upload'
@@ -14,6 +14,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const { uploadId, transferId, destPath, filename, size, totalChunks, fileIndex, totalFiles } =
 		await request.json()
 
+	if (!isValidTransferId(transferId)) {
+		return new Response('Invalid transferId', { status: 400 })
+	}
+
 	if (!resolveUploadPath(destPath, filename)) {
 		return new Response('Invalid path', { status: 400 })
 	}
@@ -24,6 +28,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	createUploadSession(uploadId)
 	const transfer = await createChunkTransfer({ transferId, destPath, filename, size, totalChunks })
+
+	// an existing transfer keeps its own destination, and access was only checked on this one
+	if (transfer.destPath !== destPath || transfer.filename !== filename) {
+		return new Response('transferId already in use', { status: 409 })
+	}
 
 	// resume edge case: server already has every chunk, so no chunk PUT will come
 	// to trigger assembly. Finalize here and tell the client to skip this file.

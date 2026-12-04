@@ -5,11 +5,10 @@
 | Item | Detail | Paths |
 |---|---|---|
 | Hardcoded fallback identity | With no `Tailscale-User-Login` header the hook assigns a fixed identity (no dev guard), so header-less requests act as that user and `!login` guards never fire. Whether dev-only is unclear. ADR 0001 warns about this exposure. | [hooks.server.ts](../src/hooks.server.ts) |
-| Rename/delete need only some access | `rename` and `delete` check truthiness of the level, so view-only users (including via General Grants on `/` or `/cloud`) can rename/delete. Intent unclear. `deleteMany`, `createFolder`, uploads require `edit`. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
-| Rename destination unvalidated | `newName` not validated (could contain `/` or `..`); only source path access-checked; `returnPath` unvalidated suffix; `moveItem` does not URL-encode. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts), [webdav.ts](../src/lib/webdav.ts) |
-| Unsanitized `transferId` | Client-supplied, joined into the tmp chunk dir, and `rm -rf`'d by `markDone` / cleanup; `..` could escape the chunk root for any user with edit somewhere. Not exploited or tested. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts), [init](../src/routes/cloud/files/upload/init/+server.ts) |
-| Init body unvalidated | `size`, `totalChunks`, `filename` trusted; `finalizeFile` rebuilds `${dir}/${filename}` itself. | [init](../src/routes/cloud/files/upload/init/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts) |
-| Transfer hijack/collision | Keyed only by `transferId`; same id with different dest/filename returns the old record; chunk endpoint does not check the caller initialized it. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
+| Init body unvalidated | `size`, `totalChunks` trusted. `transferId` and `filename` are validated. | [init](../src/routes/cloud/files/upload/init/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts) |
+| Transfer hijack/collision | Keyed only by `transferId`. Init now answers 409 for a different dest/filename; chunk endpoint still does not check the caller initialized it (it does require `edit` on the stored dest). Two concurrent first inits of one id can both pass, the later record winning and sharing the chunk dir. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
+| Rename within a granted root | Renaming the Folder a Grant sits on needs `edit` on it only, not on its parent, so the new name lands outside the Grant (which keeps the old path). | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
+| `returnPath` unvalidated | Only used in the redirect back to the listing, which checks access again. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; no `cancel` hook (listener leak); event log unbounded. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
 | `complete` event semantics | Fires only when `fileIndex === totalFiles - 1`; out-of-order finishes could misfire or never fire. Whether the client serializes files is unclear. | [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
 | `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. Uploads overwrite silently. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
@@ -26,6 +25,16 @@
 | Select-all vs size | `a` selects visible rows; `selectedBytes` sums all files. `p` has no edit check; no cancel upload; concurrent starts unguarded. | [+page.svelte](../src/routes/cloud/files/+page.svelte) |
 | SSR mismatch | no-access uses `typeof window` in the template. | [+page.svelte](../src/routes/cloud/no-access/+page.svelte) |
 | `df` import side effect | Interval never cleared; GNU-only. | [disk-space.ts](../src/lib/server/disk-space.ts) |
+
+## Resolved (path security fixes, 2026-12-04)
+
+| Was | Now |
+|---|---|
+| View-only users could rename and delete | Both need `edit` and refuse Protected Roots (`canModify`) |
+| Rename destination unvalidated, `moveItem` not URL-encoded | `isValidItemName`; `encodePath` per segment |
+| Unsanitized `transferId` could escape the chunk root | `isValidTransferId` (hex only) |
+| `..` in a path could pass the Grant prefix match | `isSafePath` in `getAccessLevel` |
+| webdav library turned `\\` and its placeholders into separators after the checks | `hasRawSeparator` rejects them, including a placeholder completed across a `/` |
 
 ## Admin and grants
 

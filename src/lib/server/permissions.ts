@@ -3,7 +3,7 @@
 import { db } from '$lib/server/db';
 import { folderPermission, folder } from '$lib/server/db/schema';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { normalizePath } from '$lib/server/path-utils';
+import { isSafePath, normalizePath } from '$lib/server/path-utils';
 import { assertEditGrantAllowed } from '$lib/server/protected-roots';
 
 export { normalizePath };
@@ -66,14 +66,15 @@ const ACCESS_RANK: Record<string, number> = { edit: 2, view: 1 };
 
 //** Get the access level for a particular `login` and `path` */
 export async function getAccessLevel(login: string | undefined | null, path: string): Promise<string | null> {
-	if (!login) return null
+	if (!login || !isSafePath(path)) return null
 
 	//Admins will have edit powers for all folders
 	if (isAdmin(login)) {
 		return 'edit'
 	}
 
-	const requestFolder = normalizePath(path);
+	// not normalizePath: it trims, but storage receives the untrimmed name
+	const requestFolder = path.length > 1 ? path.replace(/\/$/, '') : path;
 
 	const personalGrants = await db.query.folderPermission.findMany({
 		where: eq(folderPermission.tailscaleLogin, login)

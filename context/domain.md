@@ -18,9 +18,10 @@ Canonical glossary: [CONTEXT.md](../CONTEXT.md). Agent workflow notes: [docs/age
 
 ## Business rules
 
-- **Access resolution** (`getAccessLevel`): no login gives none; admin gives edit; personal grants cover the folder and its descendants (segment-aware, `/family` does not cover `/familyphotos`); General Grants cover only their exact folder; the longest covering path wins regardless of rank; at equal length, edit beats view. See [permissions module](modules/permissions.md).
-- **Protected roots**: `/` and `/cloud` can never receive an edit Grant or be provisioned directly ([protected-roots.ts](../src/lib/server/protected-roots.ts)). CONTEXT.md says both carry a General Grant so anyone can view the top level; how those rows are created is unclear.
+- **Access resolution** (`getAccessLevel`): no login or an unsafe path gives none; admin gives edit; personal grants cover the folder and its descendants (segment-aware, `/family` does not cover `/familyphotos`); General Grants cover only their exact folder; the longest covering path wins regardless of rank; at equal length, edit beats view. See [permissions module](modules/permissions.md).
+- **Protected roots**: `/` and `/cloud` can never receive an edit Grant, be provisioned directly, or be renamed or deleted ([protected-roots.ts](../src/lib/server/protected-roots.ts)). CONTEXT.md says both carry a General Grant so anyone can view the top level; how those rows are created is unclear.
 - **Folder requests**: an identity with no personal folder may request one (`requestState` is computed only at `/`). One pending request per login (partial unique index). The admin edits the target path and approves; approval creates the WebDAV directory, the Folder row and an edit Grant together. Denial just sets status. Never auto-provisioned on first visit.
 - **Folder names**: single segment, max 64 chars, `[A-Za-z0-9 ._-]`, no leading dot ([path-utils.ts](../src/lib/server/path-utils.ts)).
-- **Write operations**: uploads, createFolder, deleteMany need `edit`; rename and delete (single) accept any access (see [open-questions.md](open-questions.md)).
+- **Write operations**: uploads, createFolder, rename, delete and deleteMany need `edit`; rename and delete also refuse Protected Roots.
+- **Safe paths** ([path-utils.ts](../src/lib/server/path-utils.ts)): requested paths are absolute with no `//`, `.` or `..` segments, double backslash or webdav separator placeholder. A rename target is one such segment, otherwise any character.
 - **Admin dashboard** access is separate from Admin identity: HTTP Basic credentials ([ADR 0002](../docs/adr/0002-admin-dashboard-basic-auth.md)).

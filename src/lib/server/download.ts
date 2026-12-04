@@ -1,4 +1,5 @@
 import { makeZip } from 'client-zip';
+import { isSafePath } from './path-utils';
 
 export interface Entry {
 	filename: string;
@@ -21,9 +22,9 @@ const CHECKS_AT_ONCE = 8;
 
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
-/** Absolute, no empty segments, and no `.` or `..` segments however many times they were encoded. */
-function isSafePath(path: string): boolean {
-	if (!/^(\/[^/]+)+$/.test(path)) return false;
+/** A safe path below the root, with no `.` or `..` segments however many times they were encoded. */
+function isSelectable(path: string): boolean {
+	if (!isSafePath(path) || path.endsWith('/')) return false;
 	let decoded = path;
 	for (let before = ''; before !== decoded; ) {
 		before = decoded;
@@ -108,7 +109,7 @@ export async function prepareDownload(
 	canView: (path: string) => Promise<boolean>
 ): Promise<Download> {
 	const selection = [...new Set(paths)];
-	const unsafe = selection.filter((p) => !isSafePath(p));
+	const unsafe = selection.filter((p) => !isSelectable(p));
 	if (unsafe.length) return { ok: false, refused: unsafe };
 
 	const dir = selection[0].slice(0, selection[0].lastIndexOf('/')) || '/';

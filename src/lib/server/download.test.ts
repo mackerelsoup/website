@@ -132,6 +132,7 @@ test.each([
 	'/family/%252e%252e/top.txt',
 	'/family%2f..%2ftop.txt',
 	'/family\\..\\top.txt',
+	'/family/..__PATH_SEPARATOR_POSIX__top.txt',
 	'//top.txt',
 	'/family/',
 	'top.txt',
