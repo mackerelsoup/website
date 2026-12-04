@@ -7,6 +7,31 @@ export function normalizePath(path: string): string {
 }
 
 /**
+ * True if `s` holds something the webdav library turns into a separator after our checks have
+ * run: a double backslash or its internal placeholders. A single backslash is fine. The
+ * placeholder is matched without its leading '__', because the one the library inserts for a
+ * preceding '/' can supply it.
+ */
+export function hasRawSeparator(s: string): boolean {
+	return s.includes('\\\\') || s.includes('PATH_SEPARATOR_');
+}
+
+/**
+ * True if a requested path can be handed to storage as is: absolute, no empty segments and no
+ * '.' or '..' segments. A trailing slash is allowed.
+ */
+export function isSafePath(path: string): boolean {
+	if (!path.startsWith('/') || path.includes('//') || hasRawSeparator(path)) return false;
+	return !path.trim().split('/').some((s) => s === '.' || s === '..');
+}
+
+/** A rename target: one path segment, otherwise any character. */
+export function isValidItemName(name: unknown): name is string {
+	if (typeof name !== 'string' || name.includes('/') || hasRawSeparator(name)) return false;
+	return !['', '.', '..'].includes(name.trim());
+}
+
+/**
  * Validate a user-chosen Personal Folder name. Must be a single safe path segment:
  * no separators, no traversal, no leading dot. Returns the trimmed name or a message.
  */
@@ -16,7 +41,8 @@ export function validateFolderName(
 	const name = typeof raw === 'string' ? raw.trim() : '';
 	if (!name) return { ok: false, message: 'Enter a folder name' };
 	if (name.length > 64) return { ok: false, message: 'Folder name must be 64 characters or fewer' };
-	if (/[/\\]/.test(name)) return { ok: false, message: 'Folder name cannot contain / or \\' };
+	if (/[/\\]/.test(name) || hasRawSeparator(name))
+		return { ok: false, message: 'Folder name cannot contain / or \\' };
 	if (name.startsWith('.')) return { ok: false, message: 'Folder name cannot start with a dot' };
 	if (!/^[A-Za-z0-9 ._-]+$/.test(name))
 		return { ok: false, message: 'Use letters, numbers, spaces, dots, dashes or underscores' };

@@ -2,6 +2,7 @@ import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getAccessLevel } from '$lib/server/permissions';
+import { encodePath } from '$lib/webdav';
 
 const WEBDAV_USERNAME = 'homelab';
 const AUTH = `Basic ${Buffer.from(`${WEBDAV_USERNAME}:${WEBDAV_PASSWORD}`).toString('base64')}`;
@@ -26,7 +27,7 @@ export const GET: RequestHandler = async ({ url, locals, request }) => {
 	// Stream straight through instead of buffering the whole file in memory first.
 	let upstream: Response;
 	try {
-		upstream = await fetch(`${WEBDAV_URL.replace(/\/$/, '')}${encodeURI(path)}`, {
+		upstream = await fetch(`${WEBDAV_URL.replace(/\/$/, '')}${encodePath(path)}`, {
 			headers,
 			signal: request.signal
 		});
