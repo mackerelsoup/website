@@ -29,3 +29,6 @@ context/graphify-out/*
 !context/graphify-out/manifest.json
 !context/graphify-out/.graphify_labels.json*
 .claude/settings.local.json
+
+#soclaas files
+.soclaas
