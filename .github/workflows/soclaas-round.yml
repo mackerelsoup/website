@@ -20,6 +20,11 @@ on:
 
 permissions: {}
 
+# Explicit bash adds pipefail, so a crashed decide.ts cannot pass as "no stop".
+defaults:
+  run:
+    shell: bash
+
 env:
   ROUND: ${{ inputs.round }}
   N: ${{ github.event.issue.number }}
@@ -47,7 +52,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.round == 1 && 'main' || format('soclaas/issue-{0}', github.event.issue.number) }}
+          ref: ${{ inputs.round == 1 && 'main' || env.BRANCH }}
           path: work
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
@@ -95,7 +100,8 @@ jobs:
           git -c core.quotePath=false diff --cached --name-status -M "$BASE" -- . ':(exclude)context/graphify-out' > "$out/names.txt"
           if [ ! -s "$out/patch.diff" ]; then echo agent=no-changes >> "$GITHUB_OUTPUT"; exit 0; fi
           echo agent=changed >> "$GITHUB_OUTPUT"
-          stop=$(bun ../main/scripts/soclaas/decide.ts stop "$out/patch.diff" "$out/names.txt" | jq -r '. // empty')
+          # Run bun from main/, never the agent's checkout (a bunfig.toml there could preload code).
+          stop=$(cd ../main && bun scripts/soclaas/decide.ts stop "$out/patch.diff" "$out/names.txt" | jq -r '. // empty')
           echo "stop=$stop" >> "$GITHUB_OUTPUT"
           if [ -n "$stop" ]; then rm -rf "$out"; fi
       - if: steps.result.outputs.agent == 'changed' && steps.result.outputs.stop == ''
@@ -122,7 +128,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.round == 1 && 'main' || format('soclaas/issue-{0}', github.event.issue.number) }}
+          ref: ${{ inputs.round == 1 && 'main' || env.BRANCH }}
           path: work
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
@@ -142,11 +148,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pr"
           git diff --binary origin/main...HEAD > "$RUNNER_TEMP/pr/pr.diff"
           git -c core.quotePath=false diff --name-status -M origin/main...HEAD > "$RUNNER_TEMP/names.txt"
-      - working-directory: work
+      # Runs from main/: bun in the agent's checkout could load its bunfig.toml.
+      - working-directory: main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=$(bun ../main/scripts/soclaas/decide.ts flag "$RUNNER_TEMP/names.txt")
+          flags=$(bun scripts/soclaas/decide.ts flag "$RUNNER_TEMP/names.txt")
           {
             if [ "$(jq length <<<"$flags")" -gt 0 ]; then
               echo '### ⚠️ Sensitive files changed'
@@ -158,11 +165,11 @@ jobs:
             echo
             echo "Closes #$N"
           } > "$RUNNER_TEMP/body.md"
-          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          pr=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -z "$pr" ]; then
-            gh pr create --draft --base main --head "$BRANCH" --title "SoCLaaS: $TITLE" --body-file "$RUNNER_TEMP/body.md"
+            gh pr create -R "$GITHUB_REPOSITORY" --draft --base main --head "$BRANCH" --title "SoCLaaS: $TITLE" --body-file "$RUNNER_TEMP/body.md"
           else
-            gh pr edit "$pr" --body-file "$RUNNER_TEMP/body.md"
+            gh pr edit "$pr" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
           fi
       - uses: actions/upload-artifact@v4
         with:

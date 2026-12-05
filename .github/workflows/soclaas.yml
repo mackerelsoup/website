@@ -10,6 +10,11 @@ on:
 
 permissions: {}
 
+# Explicit bash adds pipefail.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   gate:
     if: github.event.label.name == 'SoClaas-ready'
@@ -36,8 +41,9 @@ jobs:
           LABELLER: ${{ github.event.sender.login }}
           LABEL: ${{ github.event.label.name }}
         run: |
-          # No default: a missing summary fails the job rather than ignoring blockers.
           blockers=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq '.issue_dependencies_summary.blocked_by')
+          # Fail closed: a missing summary prints null, which must not read as zero blockers.
+          [[ "$blockers" =~ ^[0-9]+$ ]] || { echo "No blocker count: $blockers"; exit 1; }
           prs=$(gh pr list -R "$GITHUB_REPOSITORY" --head "soclaas/issue-$N" --state open --json number --jq 'length')
           # A run is active if any of its jobs is unfinished; runs for other labels skip at once.
           active=0
@@ -81,7 +87,8 @@ jobs:
 
   round2:
     needs: round1
-    if: needs.round1.outputs.result == 'next-round'
+    # A round whose checks failed ends in failure; still continue.
+    if: ${{ !cancelled() && needs.round1.outputs.result == 'next-round' }}
     uses: ./.github/workflows/soclaas-round.yml
     permissions:
       contents: write
@@ -95,7 +102,8 @@ jobs:
 
   round3:
     needs: round2
-    if: needs.round2.outputs.result == 'next-round'
+    # A round whose checks failed ends in failure; still continue.
+    if: ${{ !cancelled() && needs.round2.outputs.result == 'next-round' }}
     uses: ./.github/workflows/soclaas-round.yml
     permissions:
       contents: write

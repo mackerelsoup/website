@@ -40,5 +40,7 @@ Scoped `<style lang="scss">` with CSS custom properties; Tailwind is imported ([
 | `TAILSCALE_OAUTH_CLIENT`, `TAILSCALE_OAUTH_PASSWORD` | dead OAuth helper, but imported so required at build | build-time (static) |
 | `ORIGIN` | adapter-node | runtime |
 | `GRAPHIFY_OUT` | graph output dir | tooling |
+| `SOCLAAS_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` | Actions secrets for the [SoCLaaS pipeline](modules/soclaas-pipeline.md) | CI |
+| `OPENCODE_CONFIG` | points OpenCode at [opencode.json](../scripts/soclaas/opencode.json) | CI |
 
 Leftovers in [.env.example](../.env.example): `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.

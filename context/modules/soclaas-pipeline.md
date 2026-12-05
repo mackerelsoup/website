@@ -12,14 +12,14 @@
 
 ## Jobs and credentials
 
-| Job | Does | Credentials |
-|---|---|---|
-| gate | Gathers author, labeller, open blockers (`issue_dependencies_summary.blocked_by`), open agent PR, other active runs; comments the refusal reason | issues write, read otherwise |
-| code | Runs OpenCode, diffs against the starting commit (excluding `context/graphify-out/`), runs the stop check, uploads the patch | `SOCLAAS_API_KEY`, read-only repo |
-| publish | `git apply`, commit, push, create/update the draft PR with flagged files at the top | repo + PR write. No AI, never runs patch code |
-| check | `bun install --frozen-lockfile`, `bun test`, `bun run check` with placeholder build-time env | none, read-only |
-| review | Claude Code from a clean `main`, tools `Read,Grep,Glob` only, issue and `pr.diff` as files in a separate dir | `CLAUDE_CODE_OAUTH_TOKEN`, read-only |
-| finish | Calls `outcome`, comments problems and suggestions, marks ready / labels `needs-human` / uploads feedback for the next round | issues + PR write |
+| Job     | Does                                                                                                                                             | Credentials                                   |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| gate    | Gathers author, labeller, open blockers (`issue_dependencies_summary.blocked_by`), open agent PR, other active runs; comments the refusal reason | issues write, read otherwise                  |
+| code    | Runs OpenCode, diffs against the starting commit (excluding `context/graphify-out/`), runs the stop check, uploads the patch                     | `SOCLAAS_API_KEY`, read-only repo             |
+| publish | `git apply`, commit, push, create/update the draft PR with flagged files at the top                                                              | repo + PR write. No AI, never runs patch code |
+| check   | `bun install --frozen-lockfile`, `bun test`, `bun run check` with placeholder build-time env                                                     | none, read-only                               |
+| review  | Claude Code from a clean `main`, tools `Read,Grep,Glob` only, issue and `pr.diff` as files in a separate dir                                     | `CLAUDE_CODE_OAUTH_TOKEN`, read-only          |
+| finish  | Calls `outcome`, comments problems and suggestions, marks ready / labels `needs-human` / uploads feedback for the next round                     | issues + PR write                             |
 
 Versions are pinned in `soclaas-round.yml` (`OPENCODE_VERSION`, `CLAUDE_CODE_VERSION`). Artifacts are named `round-<n>-{patch,pr-diff,check-log,feedback}`.
 
@@ -42,6 +42,10 @@ Versions are pinned in `soclaas-round.yml` (`OPENCODE_VERSION`, `CLAUDE_CODE_VER
 
 ## Gotchas
 
+- Never run `bun` with the agent's checkout as working directory in a job holding credentials: Bun loads `bunfig.toml` from there, and its `preload` runs code. All `decide.ts` calls run from `main/`.
+- Workflows set `shell: bash` so pipes fail on error (pipefail); without it a crashed `decide.ts stop` would read as "no stop".
+- Rounds 2 and 3 use `!cancelled()`: a round whose checks failed ends in `failure`, which would otherwise skip the next round.
+- The one-run check is racy and fails closed: two runs starting together both refuse, with a comment.
 - `bun test` skips dot-directories, which is why the module lives in `scripts/`, not `.github/`.
 - "Clean" does not prove a change works; existing tests do not cover permissions, uploads, routes or the UI.
 - The agent holds the SoCLaaS key in its job and could leak it over the network; the patch check only catches the key written out in full.
