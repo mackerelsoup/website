@@ -9,9 +9,8 @@ import { assertEditGrantAllowed } from '$lib/server/protected-roots';
 export { normalizePath };
 
 /**
- * Hardcoded admin allowlist for the /cloud/admin/permissions UI.
- * Anyone whose Tailscale-User-Login is in this list can manage grants.
- * (No roles table yet — see ARCHITECTURE.md known gaps. Revisit if more admins are needed.)
+ * Hardcoded allowlist: these Tailscale logins get edit on every folder, bypassing Grants.
+ * Unrelated to the /cloud/admin dashboard (Basic auth, ADR 0002). Slated for removal.
  */
 const ADMIN_LOGINS = new Set<string>([
 	//'mackerelsoup@github'
@@ -121,29 +120,6 @@ export async function getAccessLevel(login: string | undefined | null, path: str
 	return best?.access ?? null;
 }
 
-/**
- * Does `login` have access to `path`? Access is granted if there is any permission row
- * whose folderPath covers `path` (equal to it, or an ancestor of it) for that login.
- * No rows for a path at all means nobody has explicit access -> denied by default.
- */
-export async function hasAccess(login: string | undefined | null, path: string): Promise<boolean> {
-	if (!login) return false;
-
-  if (isAdmin(login)) {
-    return true;
-  }
-
-	const requestFolder = normalizePath(path);
-	const grants = await db.query.folderPermission.findMany({
-		where: eq(folderPermission.tailscaleLogin, login)
-	});
-	const folderIds = grants.map((grant) => grant.folderId);
-	const grantedFolders = await db.query.folder.findMany({
-		where: inArray(folder.id, folderIds)
-	});
-
-	return grantedFolders.some((f) => pathCovers(normalizePath(f.path), requestFolder));
-}
 
 /** `db` or a transaction handle, so callers can make a grant part of a larger atomic operation. */
 type Executor = Pick<typeof db, 'query' | 'insert'>;

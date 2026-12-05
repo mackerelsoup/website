@@ -1,4 +1,4 @@
-import { mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, writeFile, readdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -72,15 +72,6 @@ export async function isComplete(t: ChunkTransfer): Promise<boolean> {
 		if (got[i] !== i) return false // a hole at i, even if the count happens to match
 	}
 	return true
-}
-
-// concatenate chunk.0..chunk.{n-1} in order → single Buffer
-export async function assemble(t: ChunkTransfer): Promise<Buffer> {
-	const parts: Buffer[] = []
-	for (let i = 0; i < t.totalChunks; i++) {
-		parts.push(await readFile(join(t.dir, `chunk.${i}`)))
-	}
-	return Buffer.concat(parts)
 }
 
 // stream chunk.0..chunk.{n-1} in order, reading directly off disk —

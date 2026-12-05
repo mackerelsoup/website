@@ -43,11 +43,6 @@ export function getCachedDiskSpace(): DiskSpace | null {
 	return cached
 }
 
-// force a fresh df call right now — use before finalize, not on every request
-export function getFreshDiskSpace(): Promise<DiskSpace | null> {
-	return refresh()
-}
-
 export function getDiskSpaceError(): string | null {
 	return lastError
 }
