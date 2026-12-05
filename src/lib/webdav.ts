@@ -11,11 +11,6 @@ export async function listDirectory(url: string, username: string, password: str
   return client.getDirectoryContents(path) as Promise<FileStat[]>;
 }
 
-export async function readFile(url: string, username: string, password: string, path: string): Promise<string> {
-  const client = getClient(url, username, password);
-  return client.getFileContents(path, { format: "text" }) as Promise<string>;
-}
-
 /** Raw byte stream of a file. Rejects if it cannot be opened; `signal` cancels the read. */
 export async function readFileStream(
   url: string, username: string, password: string, path: string, signal: AbortSignal

@@ -37,7 +37,6 @@ Scoped `<style lang="scss">` with CSS custom properties; Tailwind is imported ([
 | `DATABASE_URL` | Postgres | runtime |
 | `WEBDAV_URL`, `WEBDAV_PASSWORD` | storage | build-time (static) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | dashboard Basic auth | runtime |
-| `TAILSCALE_OAUTH_CLIENT`, `TAILSCALE_OAUTH_PASSWORD` | dead OAuth helper, but imported so required at build | build-time (static) |
 | `ORIGIN` | adapter-node | runtime |
 | `GRAPHIFY_OUT` | graph output dir | tooling |
 | `SOCLAAS_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` | Actions secrets for the [SoCLaaS pipeline](modules/soclaas-pipeline.md) | CI |

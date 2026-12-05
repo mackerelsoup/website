@@ -40,4 +40,4 @@ The global handler ignores ctrl/meta/alt, an open modal, and typing in inputs.
 
 - `a` selects visible rows but `selectedBytes` sums all files. `p` has no edit check; there is no cancel-upload; starting a second upload is unguarded.
 - DiskGauge and Header hardcodes: [disk-space.md](disk-space.md), [open-questions.md](../open-questions.md).
-- Root [+page.svelte](../../src/routes/+page.svelte) is the starter placeholder.
+- Root `/` redirects to `/cloud` ([+server.ts](../../src/routes/+server.ts)).

@@ -23,10 +23,6 @@ export function createUploadSession(id: string): UploadSession {
 	return session
 }
 
-export function getUploadSession(id: string): UploadSession | undefined {
-	return uploads.get(id)
-}
-
 // SSE connects before the upload/init request creates the session (the client opens
 // it immediately on start()), so the session must be created on demand here too.
 export function getOrCreateUploadSession(id: string): UploadSession {

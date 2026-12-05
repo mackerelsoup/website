@@ -18,7 +18,7 @@ Module docs: [auth-and-identity](modules/auth-and-identity.md), [permissions](mo
 
 | Route | Purpose |
 |---|---|
-| `/` | Starter placeholder ([+page.svelte](../src/routes/+page.svelte)) |
+| `/` | Redirects to `/cloud` ([+server.ts](../src/routes/+server.ts)) |
 | `/cloud` | WebDAV health check; redirects to `/cloud/files` if reachable, else offline scene ([+page.server.ts](../src/routes/cloud/+page.server.ts)) |
 | `/cloud/files` | Browser load and actions: requestFolder, rename, delete, deleteMany, createFolder ([+page.server.ts](../src/routes/cloud/files/+page.server.ts)) |
 | `/cloud/files/upload/init` (POST), `/chunk` (PUT), `/cloud/files/upload-progress` (GET, SSE) | Upload API: [init](../src/routes/cloud/files/upload/init/+server.ts), [chunk](../src/routes/cloud/files/upload/chunk/+server.ts), [progress](../src/routes/cloud/files/upload-progress/+server.ts) |
@@ -64,6 +64,6 @@ Stale transfers and sessions (30 min) are purged opportunistically on each uploa
 - `bun run build` produces `build/` (adapter-node). [deploy.ps1](../deploy.ps1) builds and `scp`s `build/` and `package.json` to a homelab host; it does not install dependencies, copy `.env` or restart anything.
 - Served behind `tailscale serve`, which injects the identity headers; the trust boundary is per [ADR 0001](../docs/adr/0001-tailscale-identity-over-better-auth.md). `ORIGIN` is the standard adapter-node variable.
 - WebDAV (apparently Apache behind TLS termination; unclear) and Postgres are external. Dev Postgres: [compose.yaml](../compose.yaml).
-- `WEBDAV_URL`, `WEBDAV_PASSWORD`, `TAILSCALE_OAUTH_*` are build-time (`$env/static/private`); `DATABASE_URL` and admin credentials are runtime.
+- `WEBDAV_URL`, `WEBDAV_PASSWORD` are build-time (`$env/static/private`); `DATABASE_URL` and admin credentials are runtime.
 - `df` is GNU/Linux only, so disk space works only on a Linux host.
 - CI: the only workflow is the SoCLaaS pipeline ([soclaas-pipeline.md](modules/soclaas-pipeline.md)), on GitHub-hosted runners; it never deploys.

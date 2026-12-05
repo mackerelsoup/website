@@ -64,7 +64,7 @@ export class UploadManager {
 
 	async start(destPath: string, files: FileList, useRelativePaths = false) {
 		const uploadId = this.generateUUID(); // ephemeral, SSE-only — not the transferId
-		// this comment needs to be updated
+		// open SSE before init so no progress event is missed; the server creates the session on demand
 		const es = new EventSource(`/cloud/files/upload-progress?id=${uploadId}`);
 		try {
 			await this.run(uploadId, es, destPath, files, useRelativePaths);
