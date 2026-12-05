@@ -18,8 +18,9 @@
 		onopen,
 		onrename,
 		oncopy,
+		ondownload,
 		ondelete,
-		oncancelConfirm,
+		oncancel,
 		onclose
 	}: {
 		entry: FileStat | null;
@@ -34,8 +35,9 @@
 		onopen: () => void;
 		onrename: () => void;
 		oncopy: () => void;
+		ondownload: () => void;
 		ondelete: () => void;
-		oncancelConfirm: () => void;
+		oncancel: () => void;
 		onclose: () => void;
 	} = $props();
 
@@ -95,6 +97,7 @@
 		<div class="chips">
 			{#if !selecting}
 				<button type="button" onclick={onopen}><kbd>o</kbd> open</button>
+				<button type="button" onclick={ondownload}><kbd>s</kbd> download</button>
 				{#if canEdit}<button type="button" onclick={onrename}><kbd>r</kbd> rename</button>{/if}
 			{/if}
 			{#if !isDir && !selecting}<button type="button" onclick={oncopy}
@@ -104,7 +107,7 @@
 				{#if confirming && !selecting}
 					<button type="submit" form="delete-one" class="danger"><kbd>y</kbd> confirm delete</button
 					>
-					<button type="button" onclick={oncancelConfirm}><kbd>esc</kbd> cancel</button>
+					<button type="button" onclick={oncancel}><kbd>esc</kbd> cancel</button>
 				{:else}
 					<button type="button" class="danger" onclick={ondelete}><span>d</span> delete</button>
 				{/if}
@@ -120,7 +123,9 @@
 				count={selectedCount}
 				bytes={selectedBytes}
 				{confirming}
-				oncancel={oncancelConfirm}
+				{canEdit}
+				{ondownload}
+				{oncancel}
 				{ondelete}
 			/>
 		</div>
