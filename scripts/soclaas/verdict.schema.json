@@ -1,0 +1,22 @@
+{
+	"type": "object",
+	"required": ["findings"],
+	"additionalProperties": false,
+	"properties": {
+		"findings": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": ["blocking", "summary"],
+				"additionalProperties": false,
+				"properties": {
+					"blocking": { "type": "boolean" },
+					"summary": { "type": "string" },
+					"file": { "type": "string" },
+					"line": { "type": "integer" },
+					"failure": { "type": "string" }
+				}
+			}
+		}
+	}
+}
