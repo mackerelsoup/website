@@ -36,7 +36,7 @@ async function refresh(): Promise<DiskSpace | null> {
 
 // prime immediately, then poll every 10s
 refresh()
-setInterval(refresh, 10_000)
+setInterval(refresh, 10_000).unref()
 
 // value from the last background poll (up to 10s stale) — cheap, no subprocess spawned
 export function getCachedDiskSpace(): DiskSpace | null {

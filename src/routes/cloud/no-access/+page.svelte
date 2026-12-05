@@ -2,6 +2,9 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	// read history after hydration so server and client render the same markup first
+	let canGoBack = $state(false);
+	$effect(() => { canGoBack = window.history.length > 1; });
 </script>
 
 <div class="no-access">
@@ -14,7 +17,7 @@
 			no Tailscale identity was found on this request.
 		{/if}
 	</p>
-	{#if typeof window !== 'undefined' && window.history.length > 1}
+	{#if canGoBack}
 		<button class="back" onclick={() => window.history.back()}>← back</button>
 	{:else}
 		<a class="back" href="/cloud">← back to root</a>
