@@ -7,7 +7,6 @@
 - [hooks.server.ts](../../src/hooks.server.ts) - the single `handle`.
 - [app.d.ts](../../src/app.d.ts) - `App.Locals.tailscaleIdentity?: { login, name | null }`.
 - [admin-auth.ts](../../src/lib/server/admin-auth.ts) (+ [test](../../src/lib/server/admin-auth.test.ts)) - `isAdminRoute(routeId)`, `isValidAdminAuth(header, user, pass)`.
-- [tailscale.ts](../../src/lib/tailscale.ts) - `getDevices`, `getOnlineStatus`; unused.
 
 ## Behavior
 
@@ -18,6 +17,5 @@
 
 ## Gotchas
 
-- The hook has a commented-out Tailscale OAuth `getAccessToken()` but still imports `TAILSCALE_OAUTH_CLIENT` / `TAILSCALE_OAUTH_PASSWORD` from `$env/static/private`, so they must exist at build time.
 - The header trust model breaks if the app is reachable by any path other than `tailscale serve`.
 - See [open-questions.md](../open-questions.md): fallback identity, empty `ADMIN_LOGINS`.
