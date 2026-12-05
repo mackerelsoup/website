@@ -13,7 +13,7 @@
 
 	async function fetchDiskSpace() {
 		try {
-			const res = await fetch('https://homelab.tail3fdd8a.ts.net:8080/cloud/api/disk-space');
+			const res = await fetch('/cloud/api/disk-space');
 			const body = await res.json();
 			if (!res.ok) {
 				error = body.error ?? `HTTP ${res.status}`;
