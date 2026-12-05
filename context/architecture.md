@@ -18,7 +18,7 @@ Module docs: [auth-and-identity](modules/auth-and-identity.md), [permissions](mo
 
 | Route | Purpose |
 |---|---|
-| `/` | Starter placeholder ([+page.svelte](../src/routes/+page.svelte)) |
+| `/` | Redirects to `/cloud` ([+server.ts](../src/routes/+server.ts)) |
 | `/cloud` | WebDAV health check; redirects to `/cloud/files` if reachable, else offline scene ([+page.server.ts](../src/routes/cloud/+page.server.ts)) |
 | `/cloud/files` | Browser load and actions: requestFolder, rename, delete, deleteMany, createFolder ([+page.server.ts](../src/routes/cloud/files/+page.server.ts)) |
 | `/cloud/files/upload/init` (POST), `/chunk` (PUT), `/cloud/files/upload-progress` (GET, SSE) | Upload API: [init](../src/routes/cloud/files/upload/init/+server.ts), [chunk](../src/routes/cloud/files/upload/chunk/+server.ts), [progress](../src/routes/cloud/files/upload-progress/+server.ts) |
