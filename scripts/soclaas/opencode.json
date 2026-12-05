@@ -1,0 +1,18 @@
+{
+	"$schema": "https://opencode.ai/config.json",
+	"autoupdate": false,
+	"share": "disabled",
+	"provider": {
+		"soclaas": {
+			"npm": "@ai-sdk/openai-compatible",
+			"name": "SoCLaaS",
+			"options": {
+				"baseURL": "https://soclaas-api.comp.nus.edu.sg/v1",
+				"apiKey": "{env:SOCLAAS_API_KEY}"
+			},
+			"models": { "x-test-1": { "name": "x-test-1" } }
+		}
+	},
+	"model": "soclaas/x-test-1",
+	"permission": { "edit": "allow", "bash": "allow", "webfetch": "deny" }
+}

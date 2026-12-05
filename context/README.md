@@ -19,6 +19,7 @@ Single source of truth for agents working in this repo (`zt`): a SvelteKit file 
 | [modules/admin-dashboard.md](modules/admin-dashboard.md) | `/cloud/admin` requests and grants |
 | [modules/disk-space.md](modules/disk-space.md) | `df` poller, API, DiskGauge |
 | [modules/database.md](modules/database.md) | Drizzle schema, migration, tooling |
+| [modules/soclaas-pipeline.md](modules/soclaas-pipeline.md) | Labelled issue → agent-built, reviewed PR (GitHub Actions) |
 
 `_survey.md` and `_raw/` are working notes used to build this folder. They are not authoritative.
 

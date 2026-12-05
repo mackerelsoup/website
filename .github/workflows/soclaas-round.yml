@@ -1,0 +1,318 @@
+# One round of the SoCLaaS pipeline, called by soclaas.yml. Each job runs on its own
+# runner and holds only the credentials it needs (see context/modules/soclaas-pipeline.md).
+# Untrusted text (issue, patch, verdict) reaches scripts through env vars and files only.
+name: SoCLaaS round
+
+on:
+  workflow_call:
+    inputs:
+      round:
+        type: number
+        required: true
+    secrets:
+      SOCLAAS_API_KEY:
+        required: true
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+    outputs:
+      result:
+        value: ${{ jobs.finish.outputs.result }}
+
+permissions: {}
+
+env:
+  ROUND: ${{ inputs.round }}
+  N: ${{ github.event.issue.number }}
+  BRANCH: soclaas/issue-${{ github.event.issue.number }}
+  # The issue as it was when the label was added; comments are never read.
+  TITLE: ${{ github.event.issue.title }}
+  BODY: ${{ github.event.issue.body }}
+  OPENCODE_VERSION: 1.19.6
+  CLAUDE_CODE_VERSION: 2.1.337
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      agent: ${{ steps.result.outputs.agent }}
+      stop: ${{ steps.result.outputs.stop }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.round == 1 && 'main' || format('soclaas/issue-{0}', github.event.issue.number) }}
+          path: work
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - id: prev
+        if: inputs.round > 1
+        run: echo "n=$((ROUND - 1))" >> "$GITHUB_OUTPUT"
+      - if: inputs.round > 1
+        uses: actions/download-artifact@v4
+        with:
+          name: round-${{ steps.prev.outputs.n }}-feedback
+          path: ${{ runner.temp }}/feedback
+      - id: base
+        run: |
+          echo "sha=$(git -C work rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          {
+            cat main/scripts/soclaas/agent-prompt.md
+            printf '\n## Issue #%s: %s\n\n%s\n' "$N" "$TITLE" "$BODY"
+            if [ -f "$RUNNER_TEMP/feedback/feedback.md" ]; then
+              printf '\n## Feedback from round %s\n\nYou are on the PR branch with the earlier changes.\n\n' "$((ROUND - 1))"
+              cat "$RUNNER_TEMP/feedback/feedback.md"
+            fi
+          } > "$RUNNER_TEMP/prompt.md"
+          npm install -g "opencode-ai@$OPENCODE_VERSION"
+      - id: agent
+        continue-on-error: true
+        working-directory: work
+        env:
+          SOCLAAS_API_KEY: ${{ secrets.SOCLAAS_API_KEY }}
+          OPENCODE_CONFIG: ${{ github.workspace }}/main/scripts/soclaas/opencode.json
+        run: opencode run --model soclaas/x-test-1 "$(cat "$RUNNER_TEMP/prompt.md")"
+      # The key check runs here, before the patch leaves this job.
+      - id: result
+        if: always()
+        working-directory: work
+        env:
+          SOCLAAS_API_KEY: ${{ secrets.SOCLAAS_API_KEY }}
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          if [ "$AGENT_OUTCOME" != success ]; then echo agent=unavailable >> "$GITHUB_OUTPUT"; exit 0; fi
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          git add -A
+          # Diff against the start so commits the agent made are included; the graph stays out.
+          git diff --cached --binary "$BASE" -- . ':(exclude)context/graphify-out' > "$out/patch.diff"
+          git -c core.quotePath=false diff --cached --name-status -M "$BASE" -- . ':(exclude)context/graphify-out' > "$out/names.txt"
+          if [ ! -s "$out/patch.diff" ]; then echo agent=no-changes >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo agent=changed >> "$GITHUB_OUTPUT"
+          stop=$(bun ../main/scripts/soclaas/decide.ts stop "$out/patch.diff" "$out/names.txt" | jq -r '. // empty')
+          echo "stop=$stop" >> "$GITHUB_OUTPUT"
+          if [ -n "$stop" ]; then rm -rf "$out"; fi
+      - if: steps.result.outputs.agent == 'changed' && steps.result.outputs.stop == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: round-${{ inputs.round }}-patch
+          path: ${{ runner.temp }}/out/
+
+  # Repo write access. No AI, and never runs code from the patch.
+  publish:
+    needs: code
+    if: needs.code.outputs.agent == 'changed' && needs.code.outputs.stop == ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.round == 1 && 'main' || format('soclaas/issue-{0}', github.event.issue.number) }}
+          path: work
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: round-${{ inputs.round }}-patch
+          path: ${{ runner.temp }}/patch
+      - id: push
+        working-directory: work
+        run: |
+          git apply --index "$RUNNER_TEMP/patch/patch.diff"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "SoCLaaS round $ROUND for #$N"
+          # Round 1 starts from main; a leftover branch from a closed PR is replaced.
+          if [ "$ROUND" = 1 ]; then git push --force origin "HEAD:refs/heads/$BRANCH"; else git push origin "HEAD:refs/heads/$BRANCH"; fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/pr"
+          git diff --binary origin/main...HEAD > "$RUNNER_TEMP/pr/pr.diff"
+          git -c core.quotePath=false diff --name-status -M origin/main...HEAD > "$RUNNER_TEMP/names.txt"
+      - working-directory: work
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=$(bun ../main/scripts/soclaas/decide.ts flag "$RUNNER_TEMP/names.txt")
+          {
+            if [ "$(jq length <<<"$flags")" -gt 0 ]; then
+              echo '### ⚠️ Sensitive files changed'
+              echo
+              jq -r '.[] | "- `\(.path)` (\(.group))"' <<<"$flags"
+              echo
+            fi
+            echo "Built by the SoCLaaS pipeline from #$N (last round: $ROUND). Read the flagged files before installing, building or running this branch locally."
+            echo
+            echo "Closes #$N"
+          } > "$RUNNER_TEMP/body.md"
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            gh pr create --draft --base main --head "$BRANCH" --title "SoCLaaS: $TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$pr" --body-file "$RUNNER_TEMP/body.md"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round-${{ inputs.round }}-pr-diff
+          path: ${{ runner.temp }}/pr/
+
+  # Runs agent code: no secrets, read-only.
+  check:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      # Placeholders for variables read at build time.
+      WEBDAV_URL: http://localhost
+      WEBDAV_PASSWORD: placeholder
+      TAILSCALE_OAUTH_CLIENT: placeholder
+      TAILSCALE_OAUTH_PASSWORD: placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.publish.outputs.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/log"
+          { bun install --frozen-lockfile && bun test && bun run check; } 2>&1 | tee "$RUNNER_TEMP/log/check.log"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round-${{ inputs.round }}-check-log
+          path: ${{ runner.temp }}/log/
+
+  # Runs from a clean main, read-only tools, no shell: project hooks on the agent's
+  # branch can never see the token.
+  review:
+    needs: check
+    if: needs.check.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      verdict: ${{ steps.review.outputs.verdict }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: round-${{ inputs.round }}-pr-diff
+          path: ${{ runner.temp }}/review
+      - id: review
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          printf '# #%s: %s\n\n%s\n' "$N" "$TITLE" "$BODY" > "$RUNNER_TEMP/review/issue.md"
+          npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          claude -p "$(cat scripts/soclaas/review-prompt.md)
+
+          The review directory is $RUNNER_TEMP/review." \
+            --output-format json --json-schema "$(cat scripts/soclaas/verdict.schema.json)" \
+            --tools Read,Grep,Glob --add-dir "$RUNNER_TEMP/review" \
+            --setting-sources project --strict-mcp-config > "$RUNNER_TEMP/out.json"
+          echo "verdict=$(jq -c '.structured_output // empty' "$RUNNER_TEMP/out.json")" >> "$GITHUB_OUTPUT"
+
+  # Decides how the round ends and carries it out.
+  finish:
+    needs: [code, publish, check, review]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      result: ${{ steps.act.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: round-${{ inputs.round }}-check-log
+          path: ${{ runner.temp }}/log
+      - id: act
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ needs.code.result }}
+          AGENT: ${{ needs.code.outputs.agent }}
+          STOP: ${{ needs.code.outputs.stop }}
+          PUBLISH: ${{ needs.publish.result }}
+          CHECK: ${{ needs.check.result }}
+          VERDICT: ${{ needs.review.outputs.verdict }}
+        run: |
+          jq -n --argjson round "$ROUND" --arg code "$CODE" --arg agent "$AGENT" --arg stop "$STOP" \
+            --arg publish "$PUBLISH" --arg check "$CHECK" --arg verdict "$VERDICT" '{
+              round: $round,
+              agent: (if $code == "success" and $agent != "" then $agent else "unavailable" end),
+              stop: (if $stop != "" then $stop
+                     elif $agent == "changed" and $publish != "success" then "Publishing the patch failed."
+                     else null end),
+              checksPassed: (if $check == "success" then true elif $check == "failure" then false else null end),
+              verdict: (($verdict | fromjson?) // null)
+            }' > outcome.json
+          o=$(bun scripts/soclaas/decide.ts outcome outcome.json)
+          result=$(jq -r .result <<<"$o")
+          pr=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          {
+            echo "### SoCLaaS round $ROUND: $result"
+            if [ "$(jq '.problems | length' <<<"$o")" -gt 0 ]; then
+              echo; echo '**Unresolved:**'; jq -r '.problems[] | "- " + .' <<<"$o"
+            fi
+            if [ "$(jq '.suggestions | length' <<<"$o")" -gt 0 ]; then
+              echo; echo '**Suggestions (non-blocking):**'; jq -r '.suggestions[] | "- " + .' <<<"$o"
+            fi
+            echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > comment.md
+          if [ -n "$pr" ]; then gh pr comment "$pr" -R "$GITHUB_REPOSITORY" --body-file comment.md
+          else gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body-file comment.md; fi
+          case "$result" in
+            ready) gh pr ready "$pr" -R "$GITHUB_REPOSITORY" ;;
+            needs-human)
+              if [ -n "$pr" ]; then gh pr edit "$pr" -R "$GITHUB_REPOSITORY" --add-label needs-human
+              else gh issue edit "$N" -R "$GITHUB_REPOSITORY" --add-label needs-human; fi ;;
+            next-round)
+              mkdir -p "$RUNNER_TEMP/feedback"
+              {
+                jq -r '.problems[] | "- " + .' <<<"$o"
+                if [ -f "$RUNNER_TEMP/log/check.log" ]; then
+                  printf '\nLast lines of the check log:\n\n```\n'; tail -n 150 "$RUNNER_TEMP/log/check.log"; printf '```\n'
+                fi
+              } > "$RUNNER_TEMP/feedback/feedback.md" ;;
+          esac
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+      - if: steps.act.outputs.result == 'next-round'
+        uses: actions/upload-artifact@v4
+        with:
+          name: round-${{ inputs.round }}-feedback
+          path: ${{ runner.temp }}/feedback/
+      # If this job breaks, the run still ends visibly.
+      - if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue edit "$N" -R "$GITHUB_REPOSITORY" --add-label needs-human
+          gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "SoCLaaS round $ROUND could not finish. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
