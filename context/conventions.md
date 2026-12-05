@@ -9,7 +9,7 @@ SvelteKit 2 + Svelte 5 runes, `adapter-node` ([svelte.config.js](../svelte.confi
 - Identity is `locals.tailscaleIdentity?.login`; every route calls `getAccessLevel` itself.
 - Pages deny via 303 to `/cloud/no-access`; actions and endpoints use `fail` / `error` / status codes.
 - Paths go through `normalizePath`; folder names through `validateFolderName` / `validateFolderPath`. Validators return `{ ok, ... }` unions; policy `assert*` functions throw user-presentable `Error`s, which the admin actions convert to `fail(400)`.
-- Dependency injection for testability: `visibleSiblings` takes `canSee`; `grantAccess` takes a `tx`.
+- Dependency injection for testability: `visibleSiblings` takes `canSee`; `prepareDownload` takes storage and `canView`; `grantAccess` takes a `tx`.
 - Idempotency: `createChunkTransfer` returns existing entries, `claimFinalize` is a sync flag, `markDone` keeps a tombstone, approve uses a status-guarded UPDATE and `onConflictDoNothing`.
 - Cleanup is opportunistic (on upload init), not timer-based.
 - Server-only code lives in `src/lib/server/`; client-safe shared code in `src/lib/`.
@@ -24,7 +24,7 @@ Scoped `<style lang="scss">` with CSS custom properties; Tailwind is imported ([
 
 ## Testing
 
-`bun test`, pure functions only. Existing: [admin-auth.test.ts](../src/lib/server/admin-auth.test.ts), [path-utils.test.ts](../src/lib/server/path-utils.test.ts), [protected-roots.test.ts](../src/lib/server/protected-roots.test.ts), [siblings.test.ts](../src/lib/server/siblings.test.ts), [format.test.ts](../src/routes/cloud/files/format.test.ts) (not `formatDuration`). Pipeline decisions: [decide.test.ts](../scripts/soclaas/decide.test.ts); `bun test` skips dot-directories, so testable code must not live under `.github/`. Not tested: permissions, upload pipeline, webdav, folder-admin, routes.
+`bun test`, pure functions only. Existing: [admin-auth.test.ts](../src/lib/server/admin-auth.test.ts), [path-utils.test.ts](../src/lib/server/path-utils.test.ts), [protected-roots.test.ts](../src/lib/server/protected-roots.test.ts), [siblings.test.ts](../src/lib/server/siblings.test.ts), [download.test.ts](../src/lib/server/download.test.ts), [format.test.ts](../src/routes/cloud/files/format.test.ts) (not `formatDuration`). Pipeline decisions: [decide.test.ts](../scripts/soclaas/decide.test.ts); `bun test` skips dot-directories, so testable code must not live under `.github/`. Not tested: permissions, upload pipeline, webdav, folder-admin, routes.
 
 ## Scripts (package.json)
 

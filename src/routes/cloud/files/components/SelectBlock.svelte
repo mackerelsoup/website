@@ -5,12 +5,16 @@
 		count,
 		bytes,
 		confirming,
+		canEdit,
+		ondownload,
 		oncancel,
 		ondelete
 	}: {
 		count: number;
 		bytes: number;
 		confirming: boolean;
+		canEdit: boolean;
+		ondownload: () => void;
 		oncancel: () => void;
 		ondelete: () => void;
 	} = $props();
@@ -26,7 +30,10 @@
 		</div>
 	{:else}
 		<div class="actions muted">
-			<button type="button" class="danger" onclick={ondelete}><kbd>d</kbd> delete</button>
+			<button type="button" onclick={ondownload}><kbd class="a">s</kbd> download</button>
+			{#if canEdit}
+				<button type="button" class="danger" onclick={ondelete}><kbd>d</kbd> delete</button>
+			{/if}
 			<button type="button" onclick={oncancel}><kbd class="a">esc</kbd> clear</button>
 		</div>
 	{/if}

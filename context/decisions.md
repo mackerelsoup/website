@@ -24,6 +24,7 @@ Only decisions stated in docs or code comments. Rationale is quoted or paraphras
 | Fallbacks for `crypto.subtle` / `randomUUID` and `execCommand` copy | Site may be served over plain http | comments in [upload-constants.ts](../src/lib/upload-constants.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
 | Sibling filter takes injected `canSee` | Testable without a database; parent pane must not leak inaccessible Folders | [siblings.ts](../src/lib/server/siblings.ts); [ARCHITECTURE.md](../ARCHITECTURE.md) |
 | `deleteMany` checks `edit` on every path up front | A bulk delete never half-applies on permission failure | [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| One inaccessible entry refuses the whole download | Nobody gets an incomplete zip without realising | issue #18; [download.ts](../src/lib/server/download.ts) |
 | Approve uses a status guard; re-validates inside the transaction | Double-click or concurrent approve must not double-provision | comments in [folder-admin.ts](../src/lib/server/folder-admin.ts) |
 | Baseline migration after `db:push` must be marked applied | Existing push-created DBs | header in [0000_rich_dust.sql](../drizzle/0000_rich_dust.sql) |
 | Single-process in-memory upload state | `adapter-node` runs one process | [ARCHITECTURE.md](../ARCHITECTURE.md) |
