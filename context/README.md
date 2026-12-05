@@ -1,6 +1,6 @@
 # Codebase context
 
-Single source of truth for agents working in this repo (`zt`): a SvelteKit file drive backed by WebDAV, reachable only over Tailscale, with per-folder access control in Postgres. Where this folder disagrees with [ARCHITECTURE.md](../ARCHITECTURE.md), trust this folder (contradictions are logged in [open-questions.md](open-questions.md)).
+Single source of truth for agents working in this repo (`zt`): a SvelteKit file drive backed by WebDAV, reachable only over Tailscale, with per-folder access control in Postgres.
 
 ## Files
 
