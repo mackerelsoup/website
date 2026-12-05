@@ -9,7 +9,6 @@
 - [folder-modal.svelte](../../src/routes/cloud/files/folder-modal.svelte) - native dialog for new folder (client validation mirrors server).
 - [format.ts](../../src/routes/cloud/files/format.ts) (+ [test](../../src/routes/cloud/files/format.test.ts)) - pure helpers.
 - Other pages: [cloud/+page.svelte](../../src/routes/cloud/+page.svelte) (AV-1 offline scene with [Offline.svelte](../../src/routes/cloud/components/Offline.svelte) and [layout.scss](../../src/routes/cloud/layout.scss)), [no-access](../../src/routes/cloud/no-access/+page.svelte).
-- Design mockups (not part of the build): [Miller.dc.html](../../docs/design/miller/Miller.dc.html), [Miller-Upload.dc.html](../../docs/design/miller/Miller-Upload.dc.html).
 
 ## Data and actions
 
