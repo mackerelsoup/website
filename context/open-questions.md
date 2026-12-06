@@ -11,7 +11,6 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Transfer hijack/collision | Keyed only by `transferId`. Init now answers 409 for a different dest/filename; chunk endpoint still does not check the caller initialized it (it does require `edit` on the stored dest). Two concurrent first inits of one id can both pass, the later record winning and sharing the chunk dir. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
 | Rename within a granted root | Renaming the Folder a Grant sits on needs `edit` on it only, not on its parent, so the new name lands outside the Grant (which keeps the old path). | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | `returnPath` unvalidated | Only used in the redirect back to the listing, which checks access again. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
-| Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; no `cancel` hook (listener leak); event log unbounded. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
 | `complete` event semantics | Fires only when `fileIndex === totalFiles - 1`; out-of-order finishes could misfire or never fire. Whether the client serializes files is unclear. | [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
 | `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. Uploads overwrite silently. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
 | Hardcoded DiskGauge URL | Absolute tailnet URL (host not reproduced here) instead of a relative path; Header hardcodes "zt@homelab". Ties the widget to one deployment. | [DiskGauge.svelte](../src/routes/cloud/files/components/DiskGauge.svelte), [Header.svelte](../src/routes/cloud/files/components/Header.svelte) |
@@ -35,6 +34,14 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Unsanitized `transferId` could escape the chunk root | `isValidTransferId` (hex only) |
 | `..` in a path could pass the Grant prefix match | `isSafePath` in `getAccessLevel` |
 | webdav library turned `\\` and its placeholders into separators after the checks | `hasRawSeparator` rejects them, including a placeholder completed across a `/` |
+
+## Resolved (upload progress stream, issue #23, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| Unauthenticated SSE: any caller with an `uploadId` read the session, and sessions were created for any id | The session binds the login that first created it (stream or init); another login gets 403 on both ([upload-state.ts](../src/lib/server/upload-state.ts), [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts)) |
+| No `cancel` hook: a disconnecting client leaked its emitter listener | `cancel` removes the listener ([upload-progress.ts](../src/lib/server/upload-progress.ts)) |
+| Unbounded event log: every `saving` event kept forever | Only the latest `saving` per filename plus terminal events are kept |
 
 ## Resolved (file browser actions, issue #29, 2026-12-06)
 

@@ -1,37 +1,14 @@
 import type { RequestHandler } from './$types'
 import { getOrCreateUploadSession } from '$lib/server/upload-state'
-import type { UploadEvent } from '$lib/server/upload-state'
+import { progressStream } from '$lib/server/upload-progress'
 
-export const GET: RequestHandler = ({ url }) => {
+export const GET: RequestHandler = ({ url, locals }) => {
 	const id = url.searchParams.get('id') ?? ''
-	const session = getOrCreateUploadSession(id)
+	const session = getOrCreateUploadSession(id, locals.tailscaleIdentity?.login ?? '')
+	// null means the id is already bound to another login (stream or init created it first)
+	if (!session) return new Response('Forbidden', { status: 403 })
 
-	const stream = new ReadableStream({
-		start(controller) {
-			const encode = (event: UploadEvent) =>
-				`data: ${JSON.stringify(event)}\n\n`
-
-			for (const event of session.events) {
-				controller.enqueue(encode(event))
-				if (event.type === 'complete' || event.type === 'error') {
-					controller.close()
-					return
-				}
-			}
-
-			const handler = (event: UploadEvent) => {
-				controller.enqueue(encode(event))
-				if (event.type === 'complete' || event.type === 'error') {
-					session.emitter.off('event', handler)
-					controller.close()
-				}
-			}
-
-			session.emitter.on('event', handler)
-		}
-	})
-
-	return new Response(stream, {
+	return new Response(progressStream(session), {
 		headers: {
 			'Content-Type': 'text/event-stream',
 			'Cache-Control': 'no-cache'
