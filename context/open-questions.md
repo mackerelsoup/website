@@ -53,4 +53,4 @@ Removed 2026-12-05: `hasAccess`, `assemble`, `webdav.readFile`, `getUploadSessio
 - WebDAV username `homelab` is hardcoded in six places: [files/download/+server.ts](../src/routes/cloud/files/download/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [folder-admin.ts](../src/lib/server/folder-admin.ts), [cloud/+page.server.ts](../src/routes/cloud/+page.server.ts), [files/+page.server.ts](../src/routes/cloud/files/+page.server.ts), [file/+server.ts](../src/routes/cloud/file/+server.ts). Server type undocumented.
 - [deploy.ps1](../deploy.ps1) targets a `personal-site` directory while the package is `zt` and the repo is `website`; naming history unclear. It does not install dependencies, copy `.env` or restart.
 - Mixed indentation and merged CSS declarations in the uncommitted files page; mixed tab/space style elsewhere.
-- Unclear: concurrent uploads and cancel; `getAccessLevel` query cost (about 3 queries per call, uncached).
+- Unclear: concurrent uploads and cancel. (`getAccessLevel` query cost was fixed in issue #33: grants load once per request.)

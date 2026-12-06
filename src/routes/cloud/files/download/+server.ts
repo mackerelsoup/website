@@ -1,7 +1,7 @@
 import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getAccessLevel } from '$lib/server/permissions';
+import { loadGrants, resolveAccessLevel } from '$lib/server/permissions';
 import { prepareDownload, type Download } from '$lib/server/download';
 import { listDirectory, readFileStream } from '$lib/webdav';
 
@@ -18,13 +18,15 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
 	const login = locals.tailscaleIdentity?.login;
 	let download: Download;
 	try {
+		// one grant load for every selected path and listed child, not one query set per path
+		const grants = await loadGrants(login);
 		download = await prepareDownload(
 			paths,
 			{
 				list: (dir) => listDirectory(...WEBDAV, dir),
 				read: (path, signal) => readFileStream(...WEBDAV, path, signal)
 			},
-			async (path) => !!(await getAccessLevel(login, path))
+			async (path) => !!resolveAccessLevel(grants, login, path)
 		);
 	} catch (e) {
 		console.error('download failed', e);

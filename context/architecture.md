@@ -31,7 +31,7 @@ Module docs: [auth-and-identity](modules/auth-and-identity.md), [permissions](mo
 ## Request flow
 
 1. `handle` runs for every request. For admin routes (matched by `event.route.id`) it demands valid Basic credentials, else 401. It then sets `locals.tailscaleIdentity` from the `Tailscale-User-Login` / `Tailscale-User-Name` headers (a hardcoded fallback identity is used when absent; see [open-questions](open-questions.md)).
-2. The route calls `getAccessLevel(login, path)` itself. There is no layout or route-group guard. It returns none for an unsafe path (`isSafePath`), so the string checked is the string storage receives.
+2. The route calls `getAccessLevel(login, path)` itself. There is no layout or route-group guard. It returns none for an unsafe path (`isSafePath`), so the string checked is the string storage receives. Multi-path callers (`deleteMany`, the download endpoint, the files page load and its sibling filter) call `loadGrants` once per request and resolve each path in memory with `resolveAccessLevel`.
 3. Pages deny by 303 redirect to `/cloud/no-access`; endpoints and actions use `error` / `fail` / status codes.
 4. Allowed requests go to WebDAV (file I/O) and/or Drizzle (permissions, folder requests).
 
