@@ -3,12 +3,13 @@ import type { PageServerLoad, Actions } from './$types';
 import { listDirectory, moveItem, deleteItem, exists, createDirectory,  } from '$lib/webdav';
 import { redirect, fail, isActionFailure } from '@sveltejs/kit';
 import { getAccessLevel, loadGrants, resolveAccessLevel, isAdmin } from '$lib/server/permissions';
-import { isValidItemName, validateFolderName } from '$lib/server/path-utils';
+import { isValidItemName, normalizePath, validateFolderName } from '$lib/server/path-utils';
+import { validateRenameAllowed } from '$lib/server/rename-guard';
 import { canModify } from '$lib/server/protected-roots';
 import { visibleSiblings } from '$lib/server/siblings';
 import { deleteManyItems } from '$lib/server/bulk-delete';
 import { db } from '$lib/server/db';
-import { folderPermission, folderRequest } from '$lib/server/db/schema';
+import { folder, folderPermission, folderRequest } from '$lib/server/db/schema';
 import { and, eq } from 'drizzle-orm';
 
 
@@ -29,6 +30,10 @@ async function requireModify(login: string | undefined | null, path: string) {
 function backToPath(returnPath: string): never {
 	throw redirect(303, `/cloud/files?path=${encodeURIComponent(returnPath)}`);
 }
+
+/** True if `path` has a row in `folder`, i.e. it is a registered, grantable Folder. */
+const isRegisteredFolder = async (path: string) =>
+	!!(await db.query.folder.findFirst({ where: eq(folder.path, normalizePath(path)) }));
 
 /**
  * What the Folder Request UI should show for this identity on the top-level listing:
@@ -90,6 +95,11 @@ export const actions: Actions = {
 
 		await requireModify(locals.tailscaleIdentity?.login, path);
 		if (!isValidItemName(newName)) return fail(400, { message: 'Invalid name' });
+
+		// a registered Folder must not move: its Grants point at this exact path, so the
+		// directory would move on disk and escape them — an admin re-provisions instead
+		const guard = await validateRenameAllowed(path, isRegisteredFolder);
+		if (!guard.ok) return fail(400, { message: guard.message });
 
 		const dir = path.substring(0, path.lastIndexOf('/'));
 		const newPath = `${dir}/${newName}`;
