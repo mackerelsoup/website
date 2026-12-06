@@ -6,6 +6,7 @@ import { getAccessLevel, loadGrants, resolveAccessLevel, isAdmin } from '$lib/se
 import { isValidItemName, validateFolderName } from '$lib/server/path-utils';
 import { canModify } from '$lib/server/protected-roots';
 import { visibleSiblings } from '$lib/server/siblings';
+import { deleteManyItems } from '$lib/server/bulk-delete';
 import { db } from '$lib/server/db';
 import { folderPermission, folderRequest } from '$lib/server/db/schema';
 import { and, eq } from 'drizzle-orm';
@@ -93,7 +94,12 @@ export const actions: Actions = {
 		const dir = path.substring(0, path.lastIndexOf('/'));
 		const newPath = `${dir}/${newName}`;
 
-		await moveItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path, newPath, isDirectory);
+		try {
+			await moveItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path, newPath, isDirectory);
+		} catch (e) {
+			console.error('rename failed', e);
+			return fail(502, { message: 'rename failed' });
+		}
 
 		backToPath(returnPath);
 	},
@@ -106,7 +112,12 @@ export const actions: Actions = {
 
 		await requireModify(locals.tailscaleIdentity?.login, path);
 
-		await deleteItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path, isDirectory);
+		try {
+			await deleteItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path, isDirectory);
+		} catch (e) {
+			console.error('delete failed', e);
+			return fail(502, { message: 'delete failed' });
+		}
 
 		backToPath(returnPath);
 	},
@@ -127,11 +138,20 @@ export const actions: Actions = {
 			return fail(403, { message: 'Forbidden: no access to one or more selected items' });
 		}
 
-		await Promise.all(
-			paths.map((p, i) =>
-				deleteItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, p, isDirectoryType[i] === 'true')
-			)
+		// storage errors are per-item: what succeeded stays deleted, the rest is reported
+		const failed = await deleteManyItems(
+			paths,
+			isDirectoryType.map((d) => d === 'true'),
+			(p, dir) => deleteItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, p, dir)
 		);
+		if (failed.length) {
+			// success-shaped so enhance invalidates and the listing drops the deleted items,
+			// while !form.success still colours the report as an error
+			return {
+				success: false,
+				message: `deleted ${paths.length - failed.length} of ${paths.length}; failed: ${failed.join(', ')}`
+			};
+		}
 
 		backToPath(returnPath);
 	},
@@ -148,13 +168,18 @@ export const actions: Actions = {
                   return fail(403, { message: 'Forbidden' });
           }
 
-          const path = `${parent === '/' ? '' : parent}/${result.name}`;
-          if (await exists(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path)) {
-                  return fail(409, { message: `${result.name} already exists` });
-          }
+		const path = `${parent === '/' ? '' : parent}/${result.name}`;
+		try {
+			if (await exists(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path)) {
+				return fail(409, { message: `${result.name} already exists` });
+			}
 
-          await createDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path);
-          return { success: true };
+			await createDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path);
+		} catch (e) {
+			console.error('folder creation failed', e);
+			return fail(502, { message: 'could not create the folder' });
+		}
+		return { success: true };
   },
 
 };

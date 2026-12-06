@@ -14,7 +14,6 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; no `cancel` hook (listener leak); event log unbounded. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
 | `complete` event semantics | Fires only when `fileIndex === totalFiles - 1`; out-of-order finishes could misfire or never fire. Whether the client serializes files is unclear. | [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
 | `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. Uploads overwrite silently. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
-| Uncaught WebDAV errors | rename, delete, deleteMany (partial deletes via `Promise.all`), createFolder give 500s. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | Hardcoded DiskGauge URL | Absolute tailnet URL (host not reproduced here) instead of a relative path; Header hardcodes "zt@homelab". Ties the widget to one deployment. | [DiskGauge.svelte](../src/routes/cloud/files/components/DiskGauge.svelte), [Header.svelte](../src/routes/cloud/files/components/Header.svelte) |
 | Disk endpoint | CORS `*`; access check not confirmed from notes. | [+server.ts](../src/routes/cloud/api/disk-space/+server.ts) |
 | WebDAV URL logged | Logged on every `/cloud` load; sensitivity not inspected. | [+page.server.ts](../src/routes/cloud/+page.server.ts) |
@@ -36,6 +35,13 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Unsanitized `transferId` could escape the chunk root | `isValidTransferId` (hex only) |
 | `..` in a path could pass the Grant prefix match | `isSafePath` in `getAccessLevel` |
 | webdav library turned `\\` and its placeholders into separators after the checks | `hasRawSeparator` rejects them, including a placeholder completed across a `/` |
+
+## Resolved (file browser actions, issue #29, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| Uncaught WebDAV errors: rename, delete, deleteMany, createFolder gave 500s | All four catch storage errors and report inline (`fail(502)` messages; createFolder via the modal's server error) |
+| `deleteMany` used `Promise.all`, so one failure left partial deletes unreported | `deleteManyItems` (`Promise.allSettled`) keeps the successful deletes and reports the failed basenames in a red inline notice |
 
 ## Admin and grants
 

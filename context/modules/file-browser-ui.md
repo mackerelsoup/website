@@ -12,7 +12,7 @@
 
 ## Data and actions
 
-Load data: `files`, `path`, `accessLevel`, `requestState`, `siblings`, optional `error`. Forms use `use:enhance`: `?/requestFolder`, `?/rename`, `?/delete`, `?/deleteMany`, `?/createFolder`. Delete confirm buttons submit hidden forms `#delete-one` / `#delete-many` via the `form=` attribute; rows are focused by id `row-{i}`.
+Load data: `files`, `path`, `accessLevel`, `requestState`, `siblings`, optional `error`. Forms use `use:enhance`: `?/requestFolder`, `?/rename`, `?/delete`, `?/deleteMany`, `?/createFolder`. Delete confirm buttons submit hidden forms `#delete-one` / `#delete-many` via the `form=` attribute; rows are focused by id `row-{i}`. Action failures report through `form.message`: a page notice, red when `!form.success` (a partial deleteMany keeps the listing fresh because its report is success-shaped), and the new-folder modal shows `failure` results as its own server error.
 
 ## Keyboard model
 
