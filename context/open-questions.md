@@ -7,8 +7,6 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Item | Detail | Paths |
 |---|---|---|
 | Hardcoded fallback identity | With no `Tailscale-User-Login` header the hook assigns a fixed identity (no dev guard), so header-less requests act as that user and `!login` guards never fire. Decided 2026-12-05: dev-only; not done yet. ADR 0001 warns about this exposure. | [hooks.server.ts](../src/hooks.server.ts) |
-| Init body unvalidated | `size`, `totalChunks` trusted. `transferId` and `filename` are validated. | [init](../src/routes/cloud/files/upload/init/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts) |
-| Transfer hijack/collision | Keyed only by `transferId`. Init now answers 409 for a different dest/filename; chunk endpoint still does not check the caller initialized it (it does require `edit` on the stored dest). Two concurrent first inits of one id can both pass, the later record winning and sharing the chunk dir. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
 | Rename within a granted root | Renaming the Folder a Grant sits on needs `edit` on it only, not on its parent, so the new name lands outside the Grant (which keeps the old path). | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | `returnPath` unvalidated | Only used in the redirect back to the listing, which checks access again. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; no `cancel` hook (listener leak); event log unbounded. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
@@ -42,6 +40,13 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 |---|---|
 | Uncaught WebDAV errors: rename, delete, deleteMany, createFolder gave 500s | All four catch storage errors and report inline (`fail(502)` messages; createFolder via the modal's server error) |
 | `deleteMany` used `Promise.all`, so one failure left partial deletes unreported | `deleteManyItems` (`Promise.allSettled`) keeps the successful deletes and reports the failed basenames in a red inline notice |
+
+## Resolved (upload init validation and transfer ownership, issue #24, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| Init trusted `size`, `totalChunks`, `fileIndex`, `totalFiles` | 400 unless all four are non-negative integers, `fileIndex < totalFiles`, and `totalChunks == totalChunks(size)` (empty file → 1 chunk); `isValidUploadInit` in [upload-constants.ts](../src/lib/upload-constants.ts) |
+| Transfers keyed only by `transferId`; chunk endpoint did not check the caller; two concurrent first inits could both win and share the chunk dir | Transfers record the owner login: foreign init → 409, foreign chunk PUT → 403. The client hashes the login into `transferId`, and `createChunkTransfer` claims the map slot before its first await, so one record (and one chunk dir) wins |
 
 ## Admin and grants
 

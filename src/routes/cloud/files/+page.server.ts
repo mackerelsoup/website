@@ -217,8 +217,8 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 
 	try {
 		const contents = await listDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path);
-		return { files: contents, path, accessLevel, requestState, siblings: await loadSiblings() };
+		return { files: contents, path, accessLevel, requestState, siblings: await loadSiblings(), login };
 	} catch {
-		return { files: [], path, accessLevel, requestState, siblings: [here], error: true };
+		return { files: [], path, accessLevel, requestState, siblings: [here], error: true, login };
 	}
 };

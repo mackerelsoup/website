@@ -6,11 +6,13 @@ import { createUploadSession, cleanupStaleSessions } from '$lib/server/upload-st
 import { finalizeFile } from '$lib/server/finalize-upload'
 import { resolveUploadPath } from '$lib/server/safe-path'
 import { getAccessLevel } from '$lib/server/permissions'
+import { isValidUploadInit } from '$lib/upload-constants'
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	await cleanupStaleTransfers()
 	cleanupStaleSessions()
 
+	const login = locals.tailscaleIdentity?.login
 	const { uploadId, transferId, destPath, filename, size, totalChunks, fileIndex, totalFiles } =
 		await request.json()
 
@@ -18,19 +20,26 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return new Response('Invalid transferId', { status: 400 })
 	}
 
+	if (!isValidUploadInit({ size, totalChunks, fileIndex, totalFiles })) {
+		return new Response('Invalid size, totalChunks, fileIndex or totalFiles', { status: 400 })
+	}
+
 	if (!resolveUploadPath(destPath, filename)) {
 		return new Response('Invalid path', { status: 400 })
 	}
 
-	if (await getAccessLevel(locals.tailscaleIdentity?.login, destPath) != 'edit') {
+	if (await getAccessLevel(login, destPath) != 'edit') {
 		return new Response('Forbidden', { status: 403 })
 	}
 
 	createUploadSession(uploadId)
-	const transfer = await createChunkTransfer({ transferId, destPath, filename, size, totalChunks })
+	const transfer = await createChunkTransfer({
+		transferId, owner: login ?? '', destPath, filename, size, totalChunks
+	})
 
-	// an existing transfer keeps its own destination, and access was only checked on this one
-	if (transfer.destPath !== destPath || transfer.filename !== filename) {
+	// null: the transferId belongs to another login. Otherwise an existing
+	// transfer keeps its own destination, and access was only checked on this one.
+	if (!transfer || transfer.destPath !== destPath || transfer.filename !== filename) {
 		return new Response('transferId already in use', { status: 409 })
 	}
 

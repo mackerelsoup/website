@@ -71,7 +71,7 @@ test('canModify needs edit and never applies to a Protected Root', () => {
 });
 
 test('isValidTransferId accepts only hex ids', async () => {
-	expect(isValidTransferId(await computeTransferId('/mine', 'a.txt', 1, 2))).toBe(true);
+	expect(isValidTransferId(await computeTransferId('alice', '/mine', 'a.txt', 1, 2))).toBe(true);
 	for (const id of ['../../x', 'abcdefgh', '', 5]) {
 		expect([id, isValidTransferId(id)]).toEqual([id, false]);
 	}

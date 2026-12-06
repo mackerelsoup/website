@@ -62,12 +62,12 @@ export class UploadManager {
 		});
 	}
 
-	async start(destPath: string, files: FileList, useRelativePaths = false) {
+	async start(destPath: string, files: FileList, login: string, useRelativePaths = false) {
 		const uploadId = this.generateUUID(); // ephemeral, SSE-only — not the transferId
 		// open SSE before init so no progress event is missed; the server creates the session on demand
 		const es = new EventSource(`/cloud/files/upload-progress?id=${uploadId}`);
 		try {
-			await this.run(uploadId, es, destPath, files, useRelativePaths);
+			await this.run(uploadId, es, destPath, files, login, useRelativePaths);
 		} catch (e) {
 			// callers fire this off without awaiting it — an uncaught throw here would
 			// otherwise vanish as an unhandled rejection and leave the UI stuck "uploading"
@@ -82,6 +82,7 @@ export class UploadManager {
 		es: EventSource,
 		destPath: string,
 		files: FileList,
+		login: string,
 		useRelativePaths: boolean
 	) {
 		const fileList = [...files];
@@ -129,7 +130,8 @@ export class UploadManager {
 			this.uploadingIndex = f + 1;
 			this.percent = 0;
 
-			const transferId = await computeTransferId(destPath, filename, file.size, file.lastModified);
+			// the login is part of the hash so two users never derive the same transferId
+			const transferId = await computeTransferId(login, destPath, filename, file.size, file.lastModified);
 			const total = totalChunks(file.size);
 
 			// idempotent init → which chunks the server already has (e.g. from a retry)
