@@ -7,6 +7,7 @@
 - [webdav.ts](../../src/lib/webdav.ts) - `getClient`, `listDirectory`, `readFile`, `readFileStream(..., signal)`, `writeFileStream(..., onProgress?)`, `deleteItem`, `encodePath`, `moveItem`, `createDirectory`, `exists`. Every function takes `(url, username, password, ...)` explicitly.
 - [cloud/file/+server.ts](../../src/routes/cloud/file/+server.ts) - streaming download proxy.
 - [download.ts](../../src/lib/server/download.ts) (+ [test](../../src/lib/server/download.test.ts)) - `prepareDownload(paths, storage, canView)`: a download (name, stream) or a refusal naming the selected items.
+- [bulk-delete.ts](../../src/lib/server/bulk-delete.ts) (+ [test](../../src/lib/server/bulk-delete.test.ts)) - `deleteManyItems(paths, isDirectory, del)`: deletes through an injected `del` with `Promise.allSettled`, returns the basenames that failed.
 - [files/download/+server.ts](../../src/routes/cloud/files/download/+server.ts) - POST endpoint around it.
 - [cloud/+page.server.ts](../../src/routes/cloud/+page.server.ts) - health check via `exists('/')`.
 - [cloud/files/+page.server.ts](../../src/routes/cloud/files/+page.server.ts) - listing, rename, delete, createFolder.
@@ -14,6 +15,7 @@
 ## Behavior
 
 - `moveItem` uses a raw `fetch` with `MOVE` and `Overwrite: F`, and rewrites the Destination scheme to `http:` (comment: Apache expects http internally). Both the request path and the Destination path go through `encodePath` (`encodeURIComponent` per segment).
+- Files-page actions never let a WebDAV error 500: `rename` and `delete` return `fail(502)` with an inline message, `createFolder` wraps both its `exists` check and `createDirectory` the same way (the modal shows it as its server error). `deleteMany` deletes through `deleteManyItems`, so one failing item never loses the successful deletes; it answers `{ success: false, message: 'deleted N of M; failed: …' }`, which the page shows in red and whose success shape still refreshes the listing.
 - `writeFileStream` can report bytes written via a pass-through stream.
 - Download proxy: needs any access; forwards `Range`, `If-None-Match`, `If-Modified-Since`; passes through 200/206/304; upstream 404 gives 404, other failures 502; sets inline disposition and `Cache-Control: private, max-age=300`; uses `encodePath` on the path.
 - Selection download: rejects traversal paths first (`isSafePath` plus encoded forms), then checks access on every entry (8 at a time) before any byte is sent; one inaccessible entry refuses everything. Item types come from the parent listing. One file is sent as is, anything else as an uncompressed zip streamed by `client-zip` (a dev dependency, so the build bundles it). The stream opens storage on first read, errors if a read fails, and aborts the read on cancel.
@@ -22,6 +24,5 @@
 ## Gotchas
 
 - The `webdav` library turns a double backslash and its `__PATH_SEPARATOR_*` placeholders into separators. Paths must pass `isSafePath` (via `getAccessLevel`) before reaching it.
-- WebDAV errors in rename, delete, deleteMany and createFolder are uncaught (500); `deleteMany` uses `Promise.all`, so partial deletes are possible.
 - A listing failure in `/cloud/files` load returns an `error: true` shape, not a 404.
 - `cloud/+page.server.ts` logs the WebDAV URL on every load.
