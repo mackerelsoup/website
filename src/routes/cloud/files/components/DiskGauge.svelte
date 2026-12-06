@@ -13,7 +13,8 @@
 
 	async function fetchDiskSpace() {
 		try {
-			const res = await fetch('/cloud/api/disk-space');
+			// always the real host, so dev shows actual disk space (API sends CORS *)
+			const res = await fetch('https://homelab.tail3fdd8a.ts.net:8080/cloud/api/disk-space');
 			const body = await res.json();
 			if (!res.ok) {
 				error = body.error ?? `HTTP ${res.status}`;
