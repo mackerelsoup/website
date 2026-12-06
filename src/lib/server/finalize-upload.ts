@@ -1,5 +1,5 @@
 import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
-import { createDirectory, writeFileStream } from '$lib/webdav';
+import { createDirectory, exists, writeFileStream } from '$lib/webdav';
 import {
 	type ChunkTransfer,
 	claimFinalize,
@@ -28,6 +28,20 @@ export async function finalizeFile(t: ChunkTransfer, ctx: FinalizeCtx): Promise<
 	try {
 		const dir = t.destPath.replace(/\/$/, '');
 		const uploadPath = `${dir}/${t.filename}`;
+
+		// enforced at the only point a file is written: without an explicit
+		// overwrite an existing target is never replaced (init already 409s
+		// this case; the re-check closes the race where the target appeared
+		// between init and the last chunk)
+		if (!t.overwrite && (await exists(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, uploadPath))) {
+			t.finalizing = false; // release so an explicit retry could work
+			emitUploadEvent(ctx.uploadId, {
+				type: 'error',
+				message: `${t.filename} already exists in the target folder`
+			});
+			return;
+		}
+
 		const parentDir = uploadPath.substring(0, uploadPath.lastIndexOf('/'));
 		if (parentDir !== dir) {
 			await createDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, parentDir);

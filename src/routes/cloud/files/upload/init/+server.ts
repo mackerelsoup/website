@@ -6,19 +6,24 @@ import { createUploadSession, cleanupStaleSessions } from '$lib/server/upload-st
 import { finalizeFile } from '$lib/server/finalize-upload'
 import { resolveUploadPath } from '$lib/server/safe-path'
 import { getAccessLevel } from '$lib/server/permissions'
+import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private'
+import { exists } from '$lib/webdav'
+
+const WEBDAV_USERNAME = 'homelab'
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	await cleanupStaleTransfers()
 	cleanupStaleSessions()
 
-	const { uploadId, transferId, destPath, filename, size, totalChunks, fileIndex, totalFiles } =
+	const { uploadId, transferId, destPath, filename, size, totalChunks, fileIndex, totalFiles, overwrite } =
 		await request.json()
 
 	if (!isValidTransferId(transferId)) {
 		return new Response('Invalid transferId', { status: 400 })
 	}
 
-	if (!resolveUploadPath(destPath, filename)) {
+	const target = resolveUploadPath(destPath, filename)
+	if (!target) {
 		return new Response('Invalid path', { status: 400 })
 	}
 
@@ -26,8 +31,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return new Response('Forbidden', { status: 403 })
 	}
 
+	// an existing target is only ever replaced when the client explicitly chose
+	// overwrite (the conflict prompt resolves this before any chunk is sent)
+	if (overwrite !== true && (await exists(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, target))) {
+		return new Response('target exists', { status: 409 })
+	}
+
 	createUploadSession(uploadId)
-	const transfer = await createChunkTransfer({ transferId, destPath, filename, size, totalChunks })
+	const transfer = await createChunkTransfer({
+		transferId, destPath, filename, size, totalChunks, overwrite: overwrite === true
+	})
 
 	// an existing transfer keeps its own destination, and access was only checked on this one
 	if (transfer.destPath !== destPath || transfer.filename !== filename) {

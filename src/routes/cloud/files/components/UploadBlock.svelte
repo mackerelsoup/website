@@ -5,11 +5,19 @@
 	let { upload }: { upload: UploadManager } = $props();
 
 	const WIDTH = 28;
+	const MAX_SHOWN_CLASHES = 5;
 	const savingPercent = $derived(
 		upload.savingTotal > 0 ? Math.round((upload.savingWritten / upload.savingTotal) * 100) : 0
 	);
 	const percent = $derived(upload.phase === 'saving' ? savingPercent : upload.percent);
 	const cells = $derived(barCells(percent, WIDTH));
+	const conflictList = $derived(
+		upload.clashes.length > MAX_SHOWN_CLASHES
+			? `${upload.clashes.slice(0, MAX_SHOWN_CLASHES).join(', ')} … and ${
+					upload.clashes.length - MAX_SHOWN_CLASHES
+				} more`
+			: upload.clashes.join(', ')
+	);
 </script>
 
 {#if upload.phase !== 'idle'}
@@ -18,6 +26,17 @@
 			<div class="title danger">✖ upload failed</div>
 			<div class="danger">{upload.error}</div>
 			<button type="button" onclick={() => upload.dismissError()}><kbd>dismiss</kbd></button>
+		{:else if upload.phase === 'conflict'}
+			<div class="title accent">⚠ already in this folder</div>
+			<div class="strong">{conflictList}</div>
+			<div class="muted">overwrite, skip, or keep both (saves the new copy as “name (1).ext”)?</div>
+			<div class="muted actions">
+				<button type="button" class="danger" onclick={() => upload.resolveConflict('overwrite')}
+					>overwrite</button
+				>
+				<button type="button" onclick={() => upload.resolveConflict('skip')}>skip</button>
+				<button type="button" onclick={() => upload.resolveConflict('keep-both')}>keep both</button>
+			</div>
 		{:else if upload.phase === 'done'}
 			<div class="title ok">✔ done</div>
 		{:else}

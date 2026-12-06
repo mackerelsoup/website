@@ -5,7 +5,7 @@
 ## Files
 
 - [+page.svelte](../../src/routes/cloud/files/+page.svelte) - orchestrator: page state, global keydown handler, delete, download and copy-link logic, creates `UploadManager`, defines the `--m-*` palette on `.files`.
-- Components in [components/](../../src/routes/cloud/files/components/): [ListPane](../../src/routes/cloud/files/components/ListPane.svelte), [PreviewPane](../../src/routes/cloud/files/components/PreviewPane.svelte), [ParentPane](../../src/routes/cloud/files/components/ParentPane.svelte), [UploadBlock](../../src/routes/cloud/files/components/UploadBlock.svelte), [SelectBlock](../../src/routes/cloud/files/components/SelectBlock.svelte), [StatusBar](../../src/routes/cloud/files/components/StatusBar.svelte), [HelpOverlay](../../src/routes/cloud/files/components/HelpOverlay.svelte), [Header](../../src/routes/cloud/files/components/Header.svelte), [DiskGauge](../../src/routes/cloud/files/components/DiskGauge.svelte).
+- Components in [components/](../../src/routes/cloud/files/components/): [ListPane](../../src/routes/cloud/files/components/ListPane.svelte), [PreviewPane](../../src/routes/cloud/files/components/PreviewPane.svelte), [ParentPane](../../src/routes/cloud/files/components/ParentPane.svelte), [UploadBlock](../../src/routes/cloud/files/components/UploadBlock.svelte) (upload progress plus the once-per-batch overwrite/skip/keep-both prompt when targets clash), [SelectBlock](../../src/routes/cloud/files/components/SelectBlock.svelte), [StatusBar](../../src/routes/cloud/files/components/StatusBar.svelte), [HelpOverlay](../../src/routes/cloud/files/components/HelpOverlay.svelte), [Header](../../src/routes/cloud/files/components/Header.svelte), [DiskGauge](../../src/routes/cloud/files/components/DiskGauge.svelte).
 - [folder-modal.svelte](../../src/routes/cloud/files/folder-modal.svelte) - native dialog for new folder (client validation mirrors server).
 - [format.ts](../../src/routes/cloud/files/format.ts) (+ [test](../../src/routes/cloud/files/format.test.ts)) - pure helpers.
 - Other pages: [cloud/+page.svelte](../../src/routes/cloud/+page.svelte) (AV-1 offline scene with [Offline.svelte](../../src/routes/cloud/components/Offline.svelte) and [layout.scss](../../src/routes/cloud/layout.scss)), [no-access](../../src/routes/cloud/no-access/+page.svelte).
@@ -31,6 +31,7 @@ The global handler ignores ctrl/meta/alt, an open modal, and typing in inputs.
 ## Behavior
 
 - Rows: folders first, then `localeCompare`; case-insensitive substring filter. Selection is keyed by filename in a replaced `Set`. An `$effect.pre` on `data.path` resets transient state.
+- Upload phases: `idle | conflict | uploading | saving | done | error` (see [upload-pipeline.md](upload-pipeline.md)). The `conflict` prompt is answered only via its buttons; `p` pauses only while `uploading`.
 - Download: a `?check` fetch shows refusals in the page, then a native form POST into a hidden iframe lets the browser save the file. The selection stays.
 - 900 px breakpoint: single column, preview becomes a bottom sheet, mobile/desktop duplicates of upload and select blocks.
 - Image preview via `/cloud/file`; preloads up to 2 neighbour images each side. Copy link falls back to `execCommand` for plain http.
