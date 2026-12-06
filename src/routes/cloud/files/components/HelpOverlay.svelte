@@ -13,6 +13,7 @@
 		['a', 'select all', false],
 		['u / shift+u', 'upload files / folder', true],
 		['p', 'pause / resume upload', true],
+		['c', 'cancel upload', true],
 		['n', 'new folder', true],
 		['r', 'rename', true],
 		['d', 'delete (asks to confirm)', true],

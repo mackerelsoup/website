@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types'
+import { rm } from 'node:fs/promises'
 import { getTransfer, writeChunk, isComplete } from '$lib/server/chunk-transfer'
 import { finalizeFile } from '$lib/server/finalize-upload'
 import { getAccessLevel } from '$lib/server/permissions'
@@ -35,6 +36,15 @@ export const PUT: RequestHandler = async ({ request, url, locals }) => {
 		await writeChunk(transfer, index, Buffer.from(await request.arrayBuffer()))
 	} catch (e) {
 		return new Response(String(e), { status: 400 })
+	}
+
+	// a cancel may have swept this transfer while the chunk was being written —
+	// the late write can then have re-created a file inside the deleted dir.
+	// Remove the dir again and refuse; it also keeps a completed write from
+	// triggering finalize for a transfer that was already cancelled.
+	if (!getTransfer(transferId)) {
+		await rm(transfer.dir, { recursive: true, force: true }).catch(() => {})
+		return new Response('upload cancelled', { status: 409 })
 	}
 
 	let finalized = false

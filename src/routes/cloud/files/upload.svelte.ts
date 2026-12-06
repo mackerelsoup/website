@@ -34,6 +34,18 @@ export class UploadManager {
 	paused = $state(false);
 	private pauseResolve: (() => void) | null = null;
 
+	// batch identity and lifecycle — es/uploadId are live only while an upload runs
+	private es: EventSource | null = null;
+	private uploadId: string | null = null;
+	// cancellation is per run: every start() mints a fresh object and cancel()
+	// marks the active one stopped, so a cancelled run can never be revived by a
+	// quick restart resetting a flag it shared with the old run
+	private runState: { stopped: boolean } | null = null;
+
+	get running(): boolean {
+		return this.phase === 'uploading' || this.phase === 'saving';
+	}
+
 	dismissError() {
 		this.phase = 'idle';
 	}
@@ -50,6 +62,30 @@ export class UploadManager {
 		this.pauseResolve = null;
 	}
 
+	cancel() {
+		if (!this.running) return;
+		if (this.runState) this.runState.stopped = true;
+		this.runState = null;
+		this.controller.abort();
+		this.controller = new AbortController(); // re-arm for the next upload
+		this.es?.close();
+		this.es = null;
+		const uploadId = this.uploadId;
+		this.uploadId = null;
+		this.paused = false;
+		this.pauseResolve?.();
+		this.pauseResolve = null;
+		this.phase = 'idle';
+		if (uploadId) {
+			// fire and forget: the server deletes the batch's chunk dirs and ends its SSE session
+			fetch('/cloud/files/upload/cancel', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ uploadId })
+			}).catch(() => {});
+		}
+	}
+
 	generateUUID(): string {
 		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
 			return crypto.randomUUID();
@@ -63,21 +99,34 @@ export class UploadManager {
 	}
 
 	async start(destPath: string, files: FileList, useRelativePaths = false) {
+		// one upload at a time — every entry point (keys, toolbar, drop) funnels through here
+		if (this.phase !== 'idle' && this.phase !== 'error') return;
+		const runState = { stopped: false };
+		this.runState = runState;
+		this.paused = false;
 		const uploadId = this.generateUUID(); // ephemeral, SSE-only — not the transferId
+		this.uploadId = uploadId;
 		// open SSE before init so no progress event is missed; the server creates the session on demand
 		const es = new EventSource(`/cloud/files/upload-progress?id=${uploadId}`);
+		this.es = es;
 		try {
-			await this.run(uploadId, es, destPath, files, useRelativePaths);
+			await this.run(runState, uploadId, es, destPath, files, useRelativePaths);
 		} catch (e) {
 			// callers fire this off without awaiting it — an uncaught throw here would
 			// otherwise vanish as an unhandled rejection and leave the UI stuck "uploading"
-			this.phase = 'error';
-			this.error = e instanceof Error ? e.message : 'Upload failed';
+			if (!runState.stopped) {
+				this.phase = 'error';
+				this.error = e instanceof Error ? e.message : 'Upload failed';
+			}
 			es.close();
+		} finally {
+			if (this.es === es) this.es = null;
+			if (this.uploadId === uploadId) this.uploadId = null;
 		}
 	}
 
 	private async run(
+		runState: { stopped: boolean },
 		uploadId: string,
 		es: EventSource,
 		destPath: string,
@@ -122,6 +171,7 @@ export class UploadManager {
 		this.uploadingTotal = fileList.length;
 
 		for (let f = 0; f < fileList.length; f++) {
+			if (runState.stopped) return; // cancelled between files
 			const file = fileList[f];
 			const filename = useRelativePaths ? file.webkitRelativePath || file.name : file.name;
 			this.phase = 'uploading';
@@ -132,21 +182,41 @@ export class UploadManager {
 			const transferId = await computeTransferId(destPath, filename, file.size, file.lastModified);
 			const total = totalChunks(file.size);
 
-			// idempotent init → which chunks the server already has (e.g. from a retry)
-			const initRes = await fetch('/cloud/files/upload/init', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					uploadId,
-					transferId,
-					destPath,
-					filename,
-					size: file.size,
-					totalChunks: total,
-					fileIndex: f,
-					totalFiles: fileList.length
-				})
-			});
+			// idempotent init → which chunks the server already has (e.g. from a retry);
+			// carries the abort signal so a cancel or pause during the request bites at once
+			let initRes: Response;
+			for (;;) {
+				if (runState.stopped) return; // cancelled before sending init
+				try {
+					initRes = await fetch('/cloud/files/upload/init', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({
+							uploadId,
+							transferId,
+							destPath,
+							filename,
+							size: file.size,
+							totalChunks: total,
+							fileIndex: f,
+							totalFiles: fileList.length
+						}),
+						signal: this.controller.signal
+					});
+					break;
+				} catch (e) {
+					if (e instanceof DOMException && e.name === 'AbortError') {
+						if (runState.stopped) return; // cancelled mid-init: the server side is
+						// covered by the batch tombstone, so no chunk dir can survive either
+						if (this.paused) {
+							await new Promise<void>((resolve) => (this.pauseResolve = resolve));
+							continue; // paused, not cancelled — send init again after resume
+						}
+					}
+					throw e;
+				}
+			}
+			if (runState.stopped) return; // cancelled while init was in flight
 
 			if (!initRes.ok) {
 				this.phase = 'error';
@@ -170,6 +240,7 @@ export class UploadManager {
 
 			const MAX_ATTEMPTS = 3;
 			for (let i = 0; i < total; i++) {
+				if (runState.stopped) return; // cancelled between chunks
 				if (have.has(i)) continue;
 				const blob = file.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
 				const params = new URLSearchParams({
@@ -183,6 +254,7 @@ export class UploadManager {
 				const startedAt = performance.now();
 				let sent = false;
 				for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+					if (runState.stopped) return; // cancelled during a retry backoff
 					try {
 						const res = await fetch(`/cloud/files/upload/chunk?${params}`, {
 							method: 'PUT',
@@ -201,8 +273,10 @@ export class UploadManager {
 					}
 				}
 
+				if (runState.stopped) return; // cancelled mid-chunk: the abort above must not surface as an error
 				if (this.paused) {
 					await new Promise<void>((resolve) => (this.pauseResolve = resolve));
+					if (runState.stopped) return; // cancelled while paused
 					--i; //roll back the particular chunk
 					continue;
 				}

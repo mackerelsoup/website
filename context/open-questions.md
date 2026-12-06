@@ -11,7 +11,7 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Transfer hijack/collision | Keyed only by `transferId`. Init now answers 409 for a different dest/filename; chunk endpoint still does not check the caller initialized it (it does require `edit` on the stored dest). Two concurrent first inits of one id can both pass, the later record winning and sharing the chunk dir. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
 | Rename within a granted root | Renaming the Folder a Grant sits on needs `edit` on it only, not on its parent, so the new name lands outside the Grant (which keeps the old path). | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | `returnPath` unvalidated | Only used in the redirect back to the listing, which checks access again. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
-| Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; no `cancel` hook (listener leak); event log unbounded. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
+| Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; event log unbounded. Cancel now ends the session (closing live streams), but a vanished client's listener is still never removed. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts), [cancel](../src/routes/cloud/files/upload/cancel/+server.ts) |
 | `complete` event semantics | Fires only when `fileIndex === totalFiles - 1`; out-of-order finishes could misfire or never fire. Whether the client serializes files is unclear. | [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
 | `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. Uploads overwrite silently. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
 | Hardcoded DiskGauge URL | Absolute tailnet URL (host not reproduced here) instead of a relative path; Header hardcodes "zt@homelab". Ties the widget to one deployment. | [DiskGauge.svelte](../src/routes/cloud/files/components/DiskGauge.svelte), [Header.svelte](../src/routes/cloud/files/components/Header.svelte) |
@@ -23,7 +23,7 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Orphan directory | Race after `createDirectory` in approve can leave an orphan WebDAV dir (noted in docblock). | [folder-admin.ts](../src/lib/server/folder-admin.ts) |
 | Inverted j/k | j is up, k is down, consistently in code, help and hints; intent unclear (vim is the reverse). | [+page.svelte](../src/routes/cloud/files/+page.svelte), [HelpOverlay.svelte](../src/routes/cloud/files/components/HelpOverlay.svelte), [StatusBar.svelte](../src/routes/cloud/files/components/StatusBar.svelte) |
 | Download check outlives a cancel | SvelteKit does not abort `request.signal` once a POST body has been read, so closing the tab during the access check lets the directory walk finish. File reads do stop. | [download/+server.ts](../src/routes/cloud/files/download/+server.ts) |
-| Select-all vs size | `a` selects visible rows; `selectedBytes` sums all files. `p` has no edit check; no cancel upload; concurrent starts unguarded. | [+page.svelte](../src/routes/cloud/files/+page.svelte) |
+| Select-all vs size | `a` selects visible rows; `selectedBytes` sums all files. `p` and `c` have no edit check (the local user started the upload). | [+page.svelte](../src/routes/cloud/files/+page.svelte) |
 | `df` GNU-only | `df -B1 --output` fails on macOS/Windows (503). Interval is now `unref()`'d. | [disk-space.ts](../src/lib/server/disk-space.ts) |
 
 ## Resolved (path security fixes, 2026-12-04)
@@ -59,4 +59,11 @@ Removed 2026-12-05: `hasAccess`, `assemble`, `webdav.readFile`, `getUploadSessio
 - WebDAV username `homelab` is hardcoded in six places: [files/download/+server.ts](../src/routes/cloud/files/download/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [folder-admin.ts](../src/lib/server/folder-admin.ts), [cloud/+page.server.ts](../src/routes/cloud/+page.server.ts), [files/+page.server.ts](../src/routes/cloud/files/+page.server.ts), [file/+server.ts](../src/routes/cloud/file/+server.ts). Server type undocumented.
 - [deploy.ps1](../deploy.ps1) targets a `personal-site` directory while the package is `zt` and the repo is `website`; naming history unclear. It does not install dependencies, copy `.env` or restart.
 - Mixed indentation and merged CSS declarations in the uncommitted files page; mixed tab/space style elsewhere.
-- Unclear: concurrent uploads and cancel. (`getAccessLevel` query cost was fixed in issue #33: grants load once per request.)
+
+## Resolved (upload cancel and single-upload guard, issue #27, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| No cancel upload | `c` key and UploadBlock button; aborts fetches (init included), closes the EventSource, POSTs `/cloud/files/upload/cancel` which tombstones the batch (late inits refuse), deletes the batch's chunk dirs (skipping transfers already finalizing/done) and ends the SSE session |
+| Concurrent upload starts unguarded | `UploadManager.start` refuses unless `idle`/`error`; `u`, `U`, toolbar buttons and drop are blocked with a hint while an upload runs |
+| Unclear: concurrent uploads and cancel | Settled by issue #27: one upload at a time; cancel as above; per-run cancellation state so a restart cannot revive a cancelled run |

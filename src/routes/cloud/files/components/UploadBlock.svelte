@@ -47,6 +47,9 @@
 				<div class="muted">
 					{formatBytes(upload.savingWritten)} / {formatBytes(upload.savingTotal)}
 				</div>
+				<div class="muted actions">
+					<button type="button" onclick={() => upload.cancel()}>cancel <kbd>c</kbd></button>
+				</div>
 			{:else}
 				<div class="row muted">
 					<span>{upload.speed > 0 ? `${formatBytes(upload.speed)}/s` : '—'}</span>
@@ -56,6 +59,7 @@
 					<button type="button" onclick={() => (upload.paused ? upload.resume() : upload.pause())}
 						>{upload.paused ? 'resume' : 'pause'} <kbd>p</kbd></button
 					>
+					<button type="button" onclick={() => upload.cancel()}>cancel <kbd>c</kbd></button>
 				</div>
 			{/if}
 		{/if}
