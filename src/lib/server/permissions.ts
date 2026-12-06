@@ -2,13 +2,13 @@
 
 import { db } from '$lib/server/db';
 import { folderPermission, folder } from '$lib/server/db/schema';
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { isSafePath, normalizePath } from '$lib/server/path-utils';
 import { assertEditGrantAllowed } from '$lib/server/protected-roots';
-import { isAdmin, resolveAccessLevel, type LoadedGrant } from './access-resolution';
+import { resolveAccessLevel, type LoadedGrant } from './access-resolution';
 
 export { normalizePath };
-export { isAdmin, resolveAccessLevel };
+export { resolveAccessLevel };
 export type { LoadedGrant };
 
 export interface FolderPermissionRow {
@@ -33,49 +33,30 @@ export async function listPermissions(): Promise<FolderPermissionRow[]> {
 	});
 }
 
-//** List view only permissions, common folders which have view access only*/
-export async function listGeneralViewOnlyFolders(): Promise<FolderPermissionRow[]> {
-	return db.query.folderPermission.findMany({
-		where: and(isNull(folderPermission.tailscaleLogin), eq(folderPermission.access, 'view')) 
-	});
-}
-
 /**
- * Personal Grants for `login` plus General Grants, each with its folder's normalized path,
- * in a single query. Load once per request and resolve every path with resolveAccessLevel,
- * instead of calling getAccessLevel once per path.
+ * Personal Grants for `login`, each with its folder's normalized path, in a single query.
+ * Load once per request and resolve every path with resolveAccessLevel, instead of calling
+ * getAccessLevel once per path.
  */
 export async function loadGrants(login: string | undefined | null): Promise<LoadedGrant[]> {
 	if (!login) return [];
 	const rows = await db
 		.select({
 			folderPath: folder.path,
-			tailscaleLogin: folderPermission.tailscaleLogin,
 			access: folderPermission.access
 		})
 		.from(folderPermission)
 		.innerJoin(folder, eq(folder.id, folderPermission.folderId))
-		.where(
-			or(
-				eq(folderPermission.tailscaleLogin, login),
-				and(isNull(folderPermission.tailscaleLogin), eq(folderPermission.access, 'view'))
-			)
-		);
+		.where(eq(folderPermission.tailscaleLogin, login));
 	return rows.map((row) => ({
 		folderPath: normalizePath(row.folderPath),
-		access: row.access,
-		general: row.tailscaleLogin === null && row.access === 'view'
+		access: row.access
 	}));
 }
 
 //** Get the access level for a particular `login` and `path` */
 export async function getAccessLevel(login: string | undefined | null, path: string): Promise<string | null> {
 	if (!login || !isSafePath(path)) return null
-
-	//Admins will have edit powers for all folders
-	if (isAdmin(login)) {
-		return 'edit'
-	}
 
 	return resolveAccessLevel(await loadGrants(login), login, path);
 }

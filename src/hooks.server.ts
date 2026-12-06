@@ -1,4 +1,5 @@
 import type { Handle } from '@sveltejs/kit';
+import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { isAdminRoute, isValidAdminAuth } from '$lib/server/admin-auth';
 import '$lib/server/disk-space'
@@ -28,10 +29,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			login: tailscaleUser,
 			name: tailscaleName
 		};
-	} else {
+	} else if (dev) {
 		event.locals.tailscaleIdentity = {
-			login: "mackerelsoup@github",
-			name: "fucking billy"
+			login: 'mackerelsoup@github',
+			name: 'fucking billy'
 		};
 	}
 
