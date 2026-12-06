@@ -9,6 +9,7 @@ const ROOT = join(tmpdir(), 'cloud-uploads')
 
 export interface ChunkTransfer {
 	transferId: string
+	owner: string        // login that started the transfer; others get 409 (init) / 403 (chunk)
 	destPath: string
 	filename: string
 	size: number
@@ -26,23 +27,47 @@ export function isValidTransferId(id: unknown): id is string {
 	return typeof id === 'string' && /^[0-9a-f]{8,64}$/.test(id)
 }
 
-// idempotent: returns existing entry if transferId already seen
+/**
+ * Idempotent per owner: an existing entry for the same login is returned as-is
+ * (resume), a finished transfer is recreated fresh (re-upload), and another
+ * login's id is refused with null so the caller can answer 409.
+ * The map slot is claimed before the mkdir await — the single-threaded event
+ * loop makes that check-and-set atomic, so two concurrent first inits end with
+ * one record (and one chunk dir) instead of the later write silently winning.
+ */
 export async function createChunkTransfer(meta: {
-	transferId: string; destPath: string; filename: string
-	size: number; totalChunks: number
-}): Promise<ChunkTransfer> {
+	transferId: string
+	owner: string
+	destPath: string
+	filename: string
+	size: number
+	totalChunks: number
+}): Promise<ChunkTransfer | null> {
 	const existing = transfers.get(meta.transferId)
-	if (existing && !existing.done) return existing
+	if (existing) {
+		if (existing.owner !== meta.owner) return null
+		if (!existing.done) return existing
+	}
 
 	const dir = join(ROOT, meta.transferId)
-	await mkdir(dir, { recursive: true })
 	const transfer: ChunkTransfer = { ...meta, createdAt: Date.now(), dir, finalizing: false, done: false }
 	transfers.set(meta.transferId, transfer)
+	try {
+		await mkdir(dir, { recursive: true })
+	} catch (e) {
+		transfers.delete(meta.transferId) // never keep a record without its chunk dir
+		throw e
+	}
 	return transfer
 }
 
 export function getTransfer(id: string) {
 	return transfers.get(id)
+}
+
+/** A chunk PUT may only be written by the login that started the transfer. */
+export function canWriteChunk(t: ChunkTransfer, login: string | undefined): boolean {
+	return t.owner === login
 }
 
 // for resume: which chunk indices are already on disk

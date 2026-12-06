@@ -491,7 +491,7 @@
 	aria-hidden="true"
 	onchange={() => {
 		if (fileInput?.files?.length) {
-			upload.start(data.path, fileInput.files);
+			upload.start(data.path, fileInput.files, data.login ?? '');
 			fileInput.value = '';
 		}
 	}}
@@ -506,7 +506,7 @@
 	aria-hidden="true"
 	onchange={() => {
 		if (folderInput?.files?.length) {
-			upload.start(data.path, folderInput.files, true);
+			upload.start(data.path, folderInput.files, data.login ?? '', true);
 			folderInput.value = '';
 		}
 	}}

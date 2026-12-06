@@ -14,13 +14,14 @@ Client and shared:
 
 ## Interfaces
 
-- Init body: `uploadId, transferId, destPath, filename, size, totalChunks, fileIndex, totalFiles`. Response `{ received[], done }`. 400 invalid `transferId` (hex, 8 to 64 chars) or path; 403 unless `edit` on `destPath`; 409 if the `transferId` belongs to another dest or filename. Other fields unvalidated.
-- Chunk query: `transferId, uploadId, index, fileIndex, totalFiles`; body raw bytes. 400 / 404 / 403 as appropriate; 200 `{ index, finalized }`.
+- Init body: `uploadId, transferId, destPath, filename, size, totalChunks, fileIndex, totalFiles`. Response `{ received[], done }`. 400 invalid `transferId` (hex, 8 to 64 chars), invalid path, or invalid fields: `size`, `totalChunks`, `fileIndex`, `totalFiles` must be non-negative integers with `fileIndex < totalFiles` and `totalChunks == totalChunks(size)` (empty file → 1 chunk), checked by `isValidUploadInit` in [upload-constants.ts](../../src/lib/upload-constants.ts); 403 unless `edit` on `destPath`; 409 if the `transferId` is owned by another login or belongs to another dest or filename.
+- Chunk query: `transferId, uploadId, index, fileIndex, totalFiles`; body raw bytes. 403 unless the caller's login owns the transfer (`canWriteChunk`), then 400 / 404 / 403 as appropriate; 200 `{ index, finalized }`.
 - SSE events: `saving {filename, written, total}`, `complete`, `error {message}`. Replays history then streams live; closes on complete or error. No auth on the session id.
 
 ## Behavior
 
-- Two ids: `uploadId` (batch, SSE only) and `transferId` (per file, deterministic so re-uploads resume).
+- Two ids: `uploadId` (batch, SSE only) and `transferId` (per file, deterministic SHA-256 of login, dest, name, size, mtime so re-uploads resume and two users never share an id).
+- Transfers are owned by the login that started them. `createChunkTransfer` claims the map slot before its first await, so two concurrent first inits of one id end with one record and one chunk dir.
 - Chunks are never assembled into one file; they stream in order to WebDAV (`assemble` is unused).
 - `claimFinalize` is a synchronous flag giving exactly-once finalize. `finalizeFile` reports failures via SSE (no throw) and releases the claim so a retry can work. `markDone` keeps a tombstone so a retried last chunk gets `finalized: true`.
 - `resolveUploadPath` rejects filenames with empty, `.` or `..` segments or raw separators, and blocks escape from `destPath`; subpaths are allowed for folder uploads.
@@ -30,4 +31,4 @@ Client and shared:
 
 - `complete` fires only for `fileIndex === totalFiles - 1`; relies on the client finishing files in order.
 - Uploads overwrite existing files silently.
-- Risks (transfer collision, unauthenticated SSE, unbounded event log, listener leak): [open-questions.md](../open-questions.md).
+- Risks (unauthenticated SSE, unbounded event log, listener leak): [open-questions.md](../open-questions.md).

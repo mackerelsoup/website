@@ -40,8 +40,8 @@ Required level per caller (from code): `/cloud/files` load: any. `rename`, `dele
 ## Upload pipeline (end to end)
 
 1. Client opens an EventSource on upload-progress with a per-batch `uploadId` (server creates the session on demand).
-2. Per file the client computes a deterministic `transferId` (SHA-256 of dest, name, size, mtime) and POSTs init. Server validates `transferId` and the path, checks `edit` on `destPath`, registers the transfer (409 if the id already belongs to another destination or filename), and returns already-received chunk indices or `done`.
-3. Client PUTs missing 5 MiB chunks sequentially (3 attempts each). Chunks are written to `<tmpdir>/cloud-uploads/<transferId>/chunk.<n>`; access is re-checked on the stored `destPath`.
+2. Per file the client computes a deterministic `transferId` (SHA-256 of login, dest, name, size, mtime) and POSTs init. Server validates `transferId`, the numeric fields and the path, checks `edit` on `destPath`, registers the transfer owned by that login (409 if the id already belongs to another login, destination or filename), and returns already-received chunk indices or `done`.
+3. Client PUTs missing 5 MiB chunks sequentially (3 attempts each). Chunks are written to `<tmpdir>/cloud-uploads/<transferId>/chunk.<n>`; only the owning login may PUT (403 otherwise) and access is re-checked on the stored `destPath`.
 4. When all chunks are present (checked on chunk PUT, and on init for resume) one caller wins `claimFinalize`; `finalizeFile` streams chunks in order into a WebDAV PUT (overwrite true), emitting throttled `saving` SSE events. On success `markDone` deletes the chunk dir and keeps a tombstone. `complete` is emitted when `fileIndex === totalFiles - 1`.
 5. Client sees `complete`, closes the EventSource, resets after 1.2 s and calls `invalidateAll()`.
 
