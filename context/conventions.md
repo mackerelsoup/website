@@ -24,7 +24,7 @@ Scoped `<style lang="scss">` with CSS custom properties; Tailwind is imported ([
 
 ## Testing
 
-`bun test`, pure functions only. Existing: [admin-auth.test.ts](../src/lib/server/admin-auth.test.ts), [path-utils.test.ts](../src/lib/server/path-utils.test.ts), [protected-roots.test.ts](../src/lib/server/protected-roots.test.ts), [siblings.test.ts](../src/lib/server/siblings.test.ts), [download.test.ts](../src/lib/server/download.test.ts), [format.test.ts](../src/routes/cloud/files/format.test.ts) (not `formatDuration`). Pipeline decisions: [decide.test.ts](../scripts/soclaas/decide.test.ts); `bun test` skips dot-directories, so testable code must not live under `.github/`. Not tested: permissions, upload pipeline, webdav, folder-admin, routes.
+`bun test`, pure functions only. Existing: [admin-auth.test.ts](../src/lib/server/admin-auth.test.ts), [access-resolution.test.ts](../src/lib/server/access-resolution.test.ts), [path-utils.test.ts](../src/lib/server/path-utils.test.ts), [protected-roots.test.ts](../src/lib/server/protected-roots.test.ts), [siblings.test.ts](../src/lib/server/siblings.test.ts), [download.test.ts](../src/lib/server/download.test.ts), [format.test.ts](../src/routes/cloud/files/format.test.ts) (not `formatDuration`). Pipeline decisions: [decide.test.ts](../scripts/soclaas/decide.test.ts); `bun test` skips dot-directories, so testable code must not live under `.github/`. Pure functions must not import `$lib/server/db` (or anything that does): bun cannot resolve SvelteKit's `$env` modules. Not tested: `loadGrants` and the other DB-facing permission code, upload pipeline, webdav, folder-admin, routes.
 
 ## Scripts (package.json)
 

@@ -4,7 +4,8 @@
 
 ## Files
 
-- [permissions.ts](../../src/lib/server/permissions.ts) - `isAdmin`, `getAccessLevel`, `hasAccess`, `grantAccess(path, login, access, tx?)`, `revokeAccess`, `listPermissions`, `listGeneralViewOnlyFolders`; re-exports `normalizePath`.
+- [access-resolution.ts](../../src/lib/server/access-resolution.ts) (+ [test](../../src/lib/server/access-resolution.test.ts)) - the pure resolution rules: `isAdmin`, `resolveAccessLevel(grants, login, path)` over grants already loaded with `loadGrants`. No database imports, so it is unit-testable.
+- [permissions.ts](../../src/lib/server/permissions.ts) - `loadGrants(login)` (personal plus General Grants with folder paths, one query), `getAccessLevel`, `grantAccess(path, login, access, tx?)`, `revokeAccess`, `listPermissions`, `listGeneralViewOnlyFolders`; re-exports `normalizePath`, `isAdmin`, `resolveAccessLevel`.
 - [path-utils.ts](../../src/lib/server/path-utils.ts) (+ [test](../../src/lib/server/path-utils.test.ts)) - `normalizePath`, `hasRawSeparator`, `isSafePath`, `isValidItemName`, `validateFolderName`, `validateFolderPath`. Path security tests: [path-security.test.ts](../../src/lib/server/path-security.test.ts).
 - [protected-roots.ts](../../src/lib/server/protected-roots.ts) (+ [test](../../src/lib/server/protected-roots.test.ts)) - `PROTECTED_ROOTS` (`/`, `/cloud`), `isProtectedRoot`, `canModify(level, path)`, `assertEditGrantAllowed`, `assertFolderProvisionAllowed` (these throw).
 - [siblings.ts](../../src/lib/server/siblings.ts) (+ [test](../../src/lib/server/siblings.test.ts)) - `visibleSiblings(entries, current, canSee)` with injected `canSee`.
@@ -12,14 +13,13 @@
 
 ## Behavior
 
-- `getAccessLevel`: no login or `!isSafePath(path)` gives null, before the admin check. The requested path is not trimmed (storage gets it untrimmed); only one trailing slash is stripped. Otherwise: `isAdmin` gives edit (allowlist is empty, so unreachable); otherwise personal grants (cascade to descendants, segment-aware) plus General Grants (exact folder only, view). Longest folder path wins regardless of rank; rank breaks ties only at equal length. Unknown access strings rank 0.
-- About 3 queries per call, uncached; sibling filtering and `deleteMany` fan out one call per path.
+- `getAccessLevel` and `resolveAccessLevel`: no login or `!isSafePath(path)` gives null, before the admin check. The requested path is not trimmed (storage gets it untrimmed); only one trailing slash is stripped. Otherwise: `isAdmin` gives edit (allowlist is empty, so unreachable); otherwise personal grants (cascade to descendants, segment-aware) plus General Grants (exact folder only, view). Longest folder path wins regardless of rank; rank breaks ties only at equal length. Unknown access strings rank 0.
+- Query pattern: `loadGrants` is one query (grants joined to folders). `getAccessLevel` costs one query per call. Multi-path requests — `deleteMany`, the download endpoint, and the `/cloud/files` load with its parent and sibling checks — call `loadGrants` once and resolve every path in memory with `resolveAccessLevel`, so grant queries stay constant as the path count grows.
 - Folder names: single segment, max 64 chars, `[A-Za-z0-9 ._-]`, no leading dot.
 - `approveFolderRequest`: validates the admin-edited path, refuses Protected Roots, requires a pending request and a non-existing Folder, creates the WebDAV directory (recursive), then one transaction (folder insert, edit grant, status update). A race after directory creation can leave an orphan directory (noted in its docblock). `denyFolderRequest` silently no-ops for non-pending or unknown ids.
 
 ## Gotchas
 
-- `hasAccess` ignores General Grants and ranks; no route uses it.
 - A path needs a `folder` row before it can be granted.
 - Rename, delete and deleteMany go through `canModify`: `edit` and not a Protected Root.
 - `hasRawSeparator` matches `PATH_SEPARATOR_` without leading underscores on purpose: the placeholder the webdav library inserts for a preceding `/` can supply them.

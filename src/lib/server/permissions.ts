@@ -2,34 +2,14 @@
 
 import { db } from '$lib/server/db';
 import { folderPermission, folder } from '$lib/server/db/schema';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import { isSafePath, normalizePath } from '$lib/server/path-utils';
 import { assertEditGrantAllowed } from '$lib/server/protected-roots';
+import { isAdmin, resolveAccessLevel, type LoadedGrant } from './access-resolution';
 
 export { normalizePath };
-
-/**
- * Hardcoded allowlist: these Tailscale logins get edit on every folder, bypassing Grants.
- * Unrelated to the /cloud/admin dashboard (Basic auth, ADR 0002). Slated for removal.
- */
-const ADMIN_LOGINS = new Set<string>([
-	//'mackerelsoup@github'
-]);
-
-export function isAdmin(login: string | undefined | null): boolean {
-	if (!login) return false;
-	return ADMIN_LOGINS.has(login);
-}
-
-/**
- * True if `granted` covers `target`, using segment-aware prefix matching so a grant on
- * '/family' does not also match '/familyphotos'. A grant on '/' covers everything.
- */
-function pathCovers(granted: string, target: string): boolean {
-	if (granted === '/') return true;
-	if (granted === target) return true;
-	return target.startsWith(`${granted}/`);
-}
+export { isAdmin, resolveAccessLevel };
+export type { LoadedGrant };
 
 export interface FolderPermissionRow {
 	id: number;
@@ -60,8 +40,33 @@ export async function listGeneralViewOnlyFolders(): Promise<FolderPermissionRow[
 	});
 }
 
-/** Higher number wins when multiple grants cover the same folder at the same specificity. */
-const ACCESS_RANK: Record<string, number> = { edit: 2, view: 1 };
+/**
+ * Personal Grants for `login` plus General Grants, each with its folder's normalized path,
+ * in a single query. Load once per request and resolve every path with resolveAccessLevel,
+ * instead of calling getAccessLevel once per path.
+ */
+export async function loadGrants(login: string | undefined | null): Promise<LoadedGrant[]> {
+	if (!login) return [];
+	const rows = await db
+		.select({
+			folderPath: folder.path,
+			tailscaleLogin: folderPermission.tailscaleLogin,
+			access: folderPermission.access
+		})
+		.from(folderPermission)
+		.innerJoin(folder, eq(folder.id, folderPermission.folderId))
+		.where(
+			or(
+				eq(folderPermission.tailscaleLogin, login),
+				and(isNull(folderPermission.tailscaleLogin), eq(folderPermission.access, 'view'))
+			)
+		);
+	return rows.map((row) => ({
+		folderPath: normalizePath(row.folderPath),
+		access: row.access,
+		general: row.tailscaleLogin === null && row.access === 'view'
+	}));
+}
 
 //** Get the access level for a particular `login` and `path` */
 export async function getAccessLevel(login: string | undefined | null, path: string): Promise<string | null> {
@@ -72,52 +77,7 @@ export async function getAccessLevel(login: string | undefined | null, path: str
 		return 'edit'
 	}
 
-	// not normalizePath: it trims, but storage receives the untrimmed name
-	const requestFolder = path.length > 1 ? path.replace(/\/$/, '') : path;
-
-	const personalGrants = await db.query.folderPermission.findMany({
-		where: eq(folderPermission.tailscaleLogin, login)
-	});
-	const generalGrants = await listGeneralViewOnlyFolders();
-
-	const relevantGrants = [...personalGrants, ...generalGrants];
-	if (relevantGrants.length === 0) return null;
-
-	// General grants only apply to the exact folder they're on, they don't cascade to
-	// subfolders (e.g. a general view grant on '/cloud' doesn't cover '/cloud/temp').
-	// Personal grants keep the ancestor-covers-descendant behavior.
-	const generalGrantIds = new Set(generalGrants.map((grant) => grant.id));
-
-	const folders = await db.query.folder.findMany({
-		where: inArray(folder.id, relevantGrants.map((grant) => grant.folderId))
-	});
-	const folderPathById = new Map(folders.map((f) => [f.id, normalizePath(f.path)]));
-
-	// Prefer the most specific covering folder (longest path); break ties by access rank.
-	// Eg. /cloud is 'view' only but 'xxx' has 'edit' access on cloud
-	let best: { path: string; access: string } | null = null;
-	for (const grant of relevantGrants) {
-		const folderPath = folderPathById.get(grant.folderId);
-		if (!folderPath || !grant.access) continue;
-
-		const matches = generalGrantIds.has(grant.id)
-			? folderPath === requestFolder
-			: pathCovers(folderPath, requestFolder);
-		if (!matches) continue;
-
-		//the reason why the folder can be checked by length is because
-		const isMoreSpecific = !best || folderPath.length > best.path.length;
-		const isSameSpecificityHigherRank =
-			best &&
-			folderPath.length === best.path.length &&
-			(ACCESS_RANK[grant.access] ?? 0) > (ACCESS_RANK[best.access] ?? 0);
-
-		if (isMoreSpecific || isSameSpecificityHigherRank) {
-			best = { path: folderPath, access: grant.access };
-		}
-	}
-
-	return best?.access ?? null;
+	return resolveAccessLevel(await loadGrants(login), login, path);
 }
 
 

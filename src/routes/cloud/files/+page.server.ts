@@ -2,7 +2,7 @@ import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
 import { listDirectory, moveItem, deleteItem, exists, createDirectory,  } from '$lib/webdav';
 import { redirect, fail, isActionFailure } from '@sveltejs/kit';
-import { getAccessLevel, isAdmin } from '$lib/server/permissions';
+import { getAccessLevel, loadGrants, resolveAccessLevel, isAdmin } from '$lib/server/permissions';
 import { isValidItemName, validateFolderName } from '$lib/server/path-utils';
 import { canModify } from '$lib/server/protected-roots';
 import { visibleSiblings } from '$lib/server/siblings';
@@ -121,7 +121,8 @@ export const actions: Actions = {
 		// check every path before deleting any of them — a partial bulk-delete where
 		// some files vanish and others silently don't (due to a denied path) is worse
 		// than failing the whole batch up front.
-		const accessLevels = await Promise.all(paths.map((p) => getAccessLevel(login, p)));
+		const grants = await loadGrants(login);
+		const accessLevels = paths.map((p) => resolveAccessLevel(grants, login, p));
 		if (accessLevels.some((level, i) => !canModify(level, paths[i]))) {
 			return fail(403, { message: 'Forbidden: no access to one or more selected items' });
 		}
@@ -160,18 +161,19 @@ export const actions: Actions = {
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	const path = url.searchParams.get('path') ?? '/';
+	const login = locals.tailscaleIdentity?.login;
 
-	const accessLevel = await getAccessLevel(locals.tailscaleIdentity?.login, path);
+	// one grant load for the page path, the parent pane and every sibling check in it
+	const grants = await loadGrants(login);
+	const accessLevel = resolveAccessLevel(grants, login, path);
 	if (!accessLevel) {
 		denyRedirect(path);
 	}
 
 	// Only the landing listing carries the Folder Request action — asking for a Personal Folder
 	// from three directories deep makes no sense, and it keeps the extra queries off every load.
-	const requestState =
-		path === '/' ? await folderRequestState(locals.tailscaleIdentity?.login) : null;
+	const requestState = path === '/' ? await folderRequestState(login) : null;
 
-	const login = locals.tailscaleIdentity?.login;
 	const here = { basename: path.split('/').pop() ?? '', filename: path };
 
 	// Parent pane: sibling Folders, filtered through the same access check as everything else
@@ -180,9 +182,9 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		if (path === '/') return [];
 		const parent = path.replace(/\/$/, '').split('/').slice(0, -1).join('/') || '/';
 		try {
-			if (!(await getAccessLevel(login, parent))) return [here];
+			if (!resolveAccessLevel(grants, login, parent)) return [here];
 			const entries = await listDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, parent);
-			return await visibleSiblings(entries, here, async (p) => !!(await getAccessLevel(login, p)));
+			return await visibleSiblings(entries, here, async (p) => !!resolveAccessLevel(grants, login, p));
 		} catch {
 			return [here];
 		}
