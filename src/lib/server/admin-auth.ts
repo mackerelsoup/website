@@ -11,7 +11,7 @@ const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
 /**
  * Checks an HTTP Basic `Authorization` header against the configured admin credentials.
- * Deliberately independent of the Tailscale Identity / isAdmin() allowlist. Fails closed
+ * Deliberately independent of the Tailscale Identity. Fails closed
  * when either credential is unset or empty.
  */
 export function isValidAdminAuth(

@@ -2,7 +2,7 @@ import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
 import { listDirectory, moveItem, deleteItem, exists, createDirectory,  } from '$lib/webdav';
 import { redirect, fail, isActionFailure } from '@sveltejs/kit';
-import { getAccessLevel, loadGrants, resolveAccessLevel, isAdmin } from '$lib/server/permissions';
+import { getAccessLevel, loadGrants, resolveAccessLevel } from '$lib/server/permissions';
 import { isValidItemName, validateFolderName } from '$lib/server/path-utils';
 import { canModify } from '$lib/server/protected-roots';
 import { visibleSiblings } from '$lib/server/siblings';
@@ -34,13 +34,13 @@ function backToPath(returnPath: string): never {
  * What the Folder Request UI should show for this identity on the top-level listing:
  * 'pending' — they already asked and it's unresolved; 'eligible' — they may ask; null — neither.
  * "Has a Personal Folder" is detected as "holds any edit Grant of their own": a Personal Folder
- * is exactly the Folder its identity holds `edit` on, and General Grants are view-only by
- * definition, so an edit row with their login is the only thing that can represent one.
+ * is exactly the Folder its identity holds `edit` on, so an edit row with their login is the
+ * only thing that can represent one.
  */
 async function folderRequestState(
 	login: string | undefined | null
 ): Promise<'pending' | 'eligible' | null> {
-	if (!login || isAdmin(login)) return null; // admins already have edit everywhere
+	if (!login) return null;
 
 	const pending = await db.query.folderRequest.findFirst({
 		where: and(eq(folderRequest.tailscaleLogin, login), eq(folderRequest.status, 'pending'))

@@ -12,11 +12,11 @@
 | Table | Notes |
 |---|---|
 | `folder` | `id`, `path` (unique, normalized), `label` (nullable, unused), `created_at` |
-| `folder_permission` | `folder_id` FK (cascade), `tailscale_login` (null = General Grant), `access` text (`view`/`edit` by convention, no check), unique `(folder_id, tailscale_login)` |
+| `folder_permission` | `folder_id` FK (cascade), `tailscale_login` (rows with NULL login are legacy and ignored by access resolution), `access` text (`view`/`edit` by convention, no check), unique `(folder_id, tailscale_login)` |
 | `folder_request` | `tailscale_login`, `requested_name`, `status` (pending/approved/denied by convention); partial unique index allows one pending request per login |
 
 ## Gotchas
 
-- NULL logins are distinct in Postgres, so duplicate General Grants on one folder are not prevented.
+- NULL logins are distinct in Postgres, so duplicate legacy NULL-login rows on one folder are not prevented (they are ignored by access resolution).
 - Only one baseline migration; its header says a database created via `db:push` must have 0000 marked as applied before `drizzle-kit migrate`.
 - Scripts: [conventions.md](../conventions.md).
