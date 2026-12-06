@@ -6,6 +6,7 @@ export type UploadEvent =
 	| { type: 'error'; message: string }
 
 export interface UploadSession {
+	login: string
 	events: UploadEvent[]
 	emitter: EventEmitter
 	createdAt: number
@@ -14,25 +15,29 @@ export interface UploadSession {
 
 export const uploads = new Map<string, UploadSession>()
 
-export function createUploadSession(id: string): UploadSession {
-	const existing = uploads.get(id)
-	if (existing) return existing
-	const now = Date.now()
-	const session: UploadSession = { events: [], emitter: new EventEmitter(), createdAt: now, lastActivity: now }
-	uploads.set(id, session)
-	return session
-}
-
 // SSE connects before the upload/init request creates the session (the client opens
 // it immediately on start()), so the session must be created on demand here too.
-export function getOrCreateUploadSession(id: string): UploadSession {
-	return createUploadSession(id)
+// The first caller's login is bound to the session; any other login gets null.
+export function getOrCreateUploadSession(id: string, login: string): UploadSession | null {
+	const existing = uploads.get(id)
+	if (existing) return existing.login === login ? existing : null
+	const now = Date.now()
+	const session: UploadSession = { login, events: [], emitter: new EventEmitter(), createdAt: now, lastActivity: now }
+	uploads.set(id, session)
+	return session
 }
 
 export function emitUploadEvent(id: string, event: UploadEvent): void {
 	const session = uploads.get(id)
 	if (!session) return
-	session.events.push(event)
+	// bounded history: keep only the latest saving event per file, plus terminal events
+	if (event.type === 'saving') {
+		const last = session.events.findLastIndex((e) => e.type === 'saving' && e.filename === event.filename)
+		if (last >= 0) session.events[last] = event
+		else session.events.push(event)
+	} else {
+		session.events.push(event)
+	}
 	session.lastActivity = Date.now() // keep the session alive while work is happening
 	session.emitter.emit('event', event)
 }

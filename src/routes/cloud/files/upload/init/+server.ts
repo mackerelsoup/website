@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types'
 import {
 	createChunkTransfer, receivedChunks, isComplete, cleanupStaleTransfers, isValidTransferId
 } from '$lib/server/chunk-transfer'
-import { createUploadSession, cleanupStaleSessions } from '$lib/server/upload-state'
+import { getOrCreateUploadSession, cleanupStaleSessions } from '$lib/server/upload-state'
 import { finalizeFile } from '$lib/server/finalize-upload'
 import { resolveUploadPath } from '$lib/server/safe-path'
 import { getAccessLevel } from '$lib/server/permissions'
@@ -26,7 +26,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return new Response('Forbidden', { status: 403 })
 	}
 
-	createUploadSession(uploadId)
+	// binds this login to the session unless the SSE stream already bound another one
+	const session = getOrCreateUploadSession(uploadId, locals.tailscaleIdentity?.login ?? '')
+	if (!session) return new Response('Forbidden', { status: 403 })
 	const transfer = await createChunkTransfer({ transferId, destPath, filename, size, totalChunks })
 
 	// an existing transfer keeps its own destination, and access was only checked on this one
