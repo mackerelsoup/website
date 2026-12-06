@@ -65,6 +65,8 @@
 	let showModal = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
 	let folderInput: HTMLInputElement | undefined = $state();
+	let uploadBlocked = $state(false); // hint shown when a second upload is attempted mid-upload
+	let uploadBlockedTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const mode = $derived(selecting ? 'select' : upload.phase !== 'idle' ? 'upload' : 'normal');
 	const position = $derived(
@@ -165,6 +167,28 @@
 		(
 			document.getElementById(selecting ? 'delete-many' : 'delete-one') as HTMLFormElement
 		)?.requestSubmit();
+	}
+
+	// one upload at a time: while one runs, u / U / the toolbar / drop are blocked with a hint
+	function hintUploadBlocked() {
+		uploadBlocked = true;
+		clearTimeout(uploadBlockedTimer);
+		uploadBlockedTimer = setTimeout(() => (uploadBlocked = false), 2500);
+	}
+
+	function openPicker(input: HTMLInputElement | undefined) {
+		if (upload.running) hintUploadBlocked();
+		else input?.click();
+	}
+
+	function onDragOver(e: DragEvent) {
+		if (upload.running) e.preventDefault(); // makes the drop below cancellable
+	}
+
+	function onDrop(e: DragEvent) {
+		if (!upload.running) return;
+		e.preventDefault();
+		hintUploadBlocked();
 	}
 
 	// enhanced submit: no browser reload, so clear the transient state a reload used to wipe
@@ -281,6 +305,9 @@
 				if (upload.phase === 'uploading')
 					run(() => (upload.paused ? upload.resume() : upload.pause()));
 				return;
+			case 'c':
+				if (upload.running) run(() => upload.cancel());
+				return;
 			case ' ':
 				return run(() => {
 					if (!selecting) enterSelect();
@@ -295,9 +322,9 @@
 		if (!canEdit) return;
 		switch (key) {
 			case 'u':
-				return run(() => fileInput?.click());
+				return run(() => openPicker(fileInput));
 			case 'U':
-				return run(() => folderInput?.click());
+				return run(() => openPicker(folderInput));
 			case 'r':
 				return run(startRename);
 			case 'd':
@@ -316,7 +343,7 @@
 	});
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} ondragover={onDragOver} ondrop={onDrop} />
 
 <div class="files">
 	<Modal bind:showModal path={data.path} />
@@ -341,6 +368,9 @@
 	{#if form?.message}
 		<p class="notice" class:bad={!form.success} role="status">{form.message}</p>
 	{/if}
+	{#if uploadBlocked}
+		<p class="notice" role="status">an upload is already running — cancel it first (c)</p>
+	{/if}
 
 	{#if downloading}
 		<p class="notice" role="status">preparing download…</p>
@@ -363,8 +393,8 @@
 			{:else}
 				<button type="button" onclick={enterSelect}>select</button>
 				{#if canEdit}
-					<button type="button" onclick={() => fileInput?.click()}>upload files</button>
-					<button type="button" onclick={() => folderInput?.click()}>upload folder</button>
+					<button type="button" onclick={() => openPicker(fileInput)}>upload files</button>
+					<button type="button" onclick={() => openPicker(folderInput)}>upload folder</button>
 					<button type="button" onclick={() => (showModal = true)}>new folder</button>
 				{/if}
 			{/if}

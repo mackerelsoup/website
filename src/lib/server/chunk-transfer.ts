@@ -9,6 +9,7 @@ const ROOT = join(tmpdir(), 'cloud-uploads')
 
 export interface ChunkTransfer {
 	transferId: string
+	uploadId: string      // batch the transfer belongs to; groups it for SSE and cancel
 	destPath: string
 	filename: string
 	size: number
@@ -28,11 +29,17 @@ export function isValidTransferId(id: unknown): id is string {
 
 // idempotent: returns existing entry if transferId already seen
 export async function createChunkTransfer(meta: {
+	uploadId: string
 	transferId: string; destPath: string; filename: string
 	size: number; totalChunks: number
 }): Promise<ChunkTransfer> {
 	const existing = transfers.get(meta.transferId)
-	if (existing && !existing.done) return existing
+	if (existing && !existing.done) {
+		if (existing.destPath === meta.destPath && existing.filename === meta.filename) {
+			existing.uploadId = meta.uploadId
+		}
+		return existing
+	}
 
 	const dir = join(ROOT, meta.transferId)
 	await mkdir(dir, { recursive: true })
@@ -115,4 +122,29 @@ export async function cleanupStaleTransfers() {
 			await rm(t.dir, { recursive: true, force: true }).catch(() => { })
 		}
 	}
+}
+
+/** Pure: the transfers of one upload batch that a cancel may still delete —
+ * never ones already saving to WebDAV or done (their chunk dir is finalize's business). */
+export function cancellableTransfers(
+	all: Iterable<ChunkTransfer>,
+	uploadId: string
+): ChunkTransfer[] {
+	return [...all].filter((t) => t.uploadId === uploadId && !t.finalizing && !t.done)
+}
+
+/** Cancel one upload batch: drop every still-receiving transfer's record and chunk dir.
+ * `canEdit` gates each transfer on the caller's access to its destination. */
+export async function cancelTransfersForUpload(
+	uploadId: string,
+	canEdit: (destPath: string) => Promise<boolean>
+): Promise<number> {
+	let cancelled = 0
+	for (const t of cancellableTransfers(transfers.values(), uploadId)) {
+		if (!(await canEdit(t.destPath))) continue
+		transfers.delete(t.transferId)
+		await rm(t.dir, { recursive: true, force: true }).catch(() => { })
+		cancelled++
+	}
+	return cancelled
 }

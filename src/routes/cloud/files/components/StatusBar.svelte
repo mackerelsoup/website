@@ -18,6 +18,7 @@
 			: mode === 'upload'
 				? [
 						['p', 'pause/resume'],
+						['c', 'cancel'],
 						['j/k', 'move'],
 						['?', 'help']
 					]

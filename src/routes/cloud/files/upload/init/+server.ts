@@ -27,7 +27,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	createUploadSession(uploadId)
-	const transfer = await createChunkTransfer({ transferId, destPath, filename, size, totalChunks })
+	const transfer = await createChunkTransfer({
+		uploadId, transferId, destPath, filename, size, totalChunks
+	})
 
 	// an existing transfer keeps its own destination, and access was only checked on this one
 	if (transfer.destPath !== destPath || transfer.filename !== filename) {
