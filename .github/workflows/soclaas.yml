@@ -47,11 +47,15 @@ jobs:
           prs=$(gh pr list -R "$GITHUB_REPOSITORY" --head "soclaas/issue-$N" --state open --json number --jq 'length')
           # A run is active if any of its jobs is unfinished; runs for other labels skip at once.
           active=0
-          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow soclaas.yml --limit 50 --json databaseId,status \
-              --jq ".[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID) | .databaseId"); do
+          running=""
+          while IFS=$'\t' read -r id url title; do
             n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.status != "completed")] | length')
-            active=$((active + n))
-          done
+            if [ "$n" -gt 0 ]; then
+              active=$((active + n))
+              running+="- $title: $url"$'\n'
+            fi
+          done < <(gh run list -R "$GITHUB_REPOSITORY" --workflow soclaas.yml --limit 50 --json databaseId,status,url,displayTitle \
+              --jq ".[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID) | [.databaseId, .url, .displayTitle] | @tsv")
           jq -n --arg owner "$OWNER" --arg author "$AUTHOR" --arg labeller "$LABELLER" --arg label "$LABEL" \
             --argjson blockers "$blockers" --argjson prs "$prs" --argjson active "$active" \
             '{owner: $owner, issueAuthor: $author, labeller: $labeller, label: $label,
@@ -60,10 +64,19 @@ jobs:
           if [ "$(jq -r .ok <<<"$d")" = true ]; then
             echo ok=true >> "$GITHUB_OUTPUT"
           else
-            gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "SoCLaaS run refused: $(jq -r .reason <<<"$d")"
+            reason=$(jq -r .reason <<<"$d")
+            {
+              echo "SoCLaaS run refused: $reason"
+              if [ -n "$running" ]; then printf '\nRuns in progress:\n%s' "$running"; fi
+            } > refused.md
+            gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body-file refused.md
             echo ok=false >> "$GITHUB_OUTPUT"
+            # A refused run shows as failed, not green; the comment above explains why.
+            echo "::error::$reason"
+            exit 1
           fi
-      - if: failure()
+      # A refusal has already commented; this covers the checks themselves breaking.
+      - if: failure() && steps.decide.outputs.ok != 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           N: ${{ github.event.issue.number }}
