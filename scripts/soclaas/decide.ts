@@ -160,7 +160,7 @@ export function parseNameStatus(text: string): Change[] {
 }
 
 // CLI for the workflow jobs. Prints the decision as JSON.
-//   start <input.json> | flag <name-status.txt> | outcome <input.json>
+//   start <input.json> | flag <name-status.txt> | files <name-status.txt> | outcome <input.json>
 //   stop <patch> <name-status.txt>   (reads the key from SOCLAAS_API_KEY)
 if (import.meta.main) {
 	const [cmd, a, b] = process.argv.slice(2);
@@ -168,6 +168,7 @@ if (import.meta.main) {
 	const commands: Record<string, () => Promise<unknown>> = {
 		start: async () => canStart(JSON.parse(await read(a))),
 		flag: async () => flagSensitive(parseNameStatus(await read(a))),
+		files: async () => parseNameStatus(await read(a)),
 		stop: async () =>
 			stopReason({
 				patch: await read(a),

@@ -6,7 +6,7 @@
 
 - [soclaas.yml](../../.github/workflows/soclaas.yml) - trigger (`issues: labeled`), `gate` job, then `round1`..`round3`, each skipped once the run has ended.
 - [soclaas-round.yml](../../.github/workflows/soclaas-round.yml) - one round, defined once: `code`, `publish`, `check`, `review`, `finish`.
-- [decide.ts](../../scripts/soclaas/decide.ts) (+ [test](../../scripts/soclaas/decide.test.ts)) - every decision that needs no model: `canStart`, `flagSensitive`, `stopReason`, `parseVerdict`, `roundOutcome`, `parseNameStatus`, and a CLI the jobs call (`start`, `flag`, `stop`, `outcome`). Jobs always run it from a `main` checkout, never from the agent's branch.
+- [decide.ts](../../scripts/soclaas/decide.ts) (+ [test](../../scripts/soclaas/decide.test.ts)) - every decision that needs no model: `canStart`, `flagSensitive`, `stopReason`, `parseVerdict`, `roundOutcome`, `parseNameStatus`, and a CLI the jobs call (`start`, `flag`, `files`, `stop`, `outcome`). Jobs always run it from a `main` checkout, never from the agent's branch.
 - [opencode.json](../../scripts/soclaas/opencode.json) - OpenCode provider config (passed via `OPENCODE_CONFIG`); sharing and autoupdate off, web fetch denied.
 - [agent-prompt.md](../../scripts/soclaas/agent-prompt.md), [review-prompt.md](../../scripts/soclaas/review-prompt.md), [verdict.schema.json](../../scripts/soclaas/verdict.schema.json) - agent instructions, reviewer instructions, reviewer's structured output.
 
@@ -16,10 +16,10 @@
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
 | gate    | Gathers author, labeller, open blockers (`issue_dependencies_summary.blocked_by`), open agent PR, other active runs; on refusal comments the reason and any runs in progress, then fails the run | issues write, read otherwise                  |
 | code    | Runs OpenCode, diffs against the starting commit (excluding `context/graphify-out/`), runs the stop check, uploads the patch                     | `SOCLAAS_API_KEY`, read-only repo             |
-| publish | `git apply`, commit, push, create/update the draft PR with flagged files at the top                                                              | repo + PR write. No AI, never runs patch code |
+| publish | `git apply`, commit, push, create/update the draft PR: flagged files, then every changed file, then a summary placeholder                                                            | repo + PR write. No AI, never runs patch code |
 | check   | `bun install --frozen-lockfile`, `bun test`, `bun run check` with placeholder build-time env                                                     | none, read-only                               |
 | review  | Claude Code from a clean `main`, tools `Read,Grep,Glob` only, issue and `pr.diff` as files in a separate dir                                     | `CLAUDE_CODE_OAUTH_TOKEN`, read-only          |
-| finish  | Calls `outcome`, comments problems and suggestions, marks ready / labels `needs-human` / uploads feedback for the next round                     | issues + PR write                             |
+| finish  | Calls `outcome`, fills the PR summary from the verdict's `changes`, `resolution` and `impact`, comments problems and suggestions, marks ready / labels `needs-human` / uploads feedback for the next round                     | issues + PR write                             |
 
 Versions are pinned in `soclaas-round.yml` (`OPENCODE_VERSION`, `CLAUDE_CODE_VERSION`). Artifacts are named `round-<n>-{patch,pr-diff,check-log,feedback}`.
 
@@ -28,6 +28,7 @@ Versions are pinned in `soclaas-round.yml` (`OPENCODE_VERSION`, `CLAUDE_CODE_VER
 - Start only if: label is `SoClaas-ready`, author and labeller are the repo owner, no open blockers, no open PR from `soclaas/issue-<n>`, no other run with unfinished jobs. Retry = remove and re-add the label. The issue text is the event payload, so it is fixed at label time; comments are never read.
 - How a round ends ([decide.ts](../../scripts/soclaas/decide.ts) `roundOutcome`): agent failed, no changes, stop reason, checks incomplete, or missing/invalid verdict → `needs-human` in any round. Failed checks or blocking findings → next round, or `needs-human` after round 3. Otherwise ready. Non-blocking findings never trigger a round.
 - Blocking findings must carry `file`, `line` and `failure`, or the whole verdict is invalid.
+- The verdict also carries `changes` (what and why), `resolution` (how it meets the issue, and any criterion it misses) and `impact` (Markdown) for the PR description. `parseVerdict` ignores them, so a missing summary never fails a round; the PR keeps the placeholder between the `<!-- soclaas-summary -->` markers until a review returns one.
 - Stop the run (nothing published) if the patch contains the SoCLaaS key or touches `.github/workflows/`.
 - Flagged sensitive groups: agent instructions and settings, GitHub configuration (includes `scripts/soclaas/`), deploy script, env files, dependencies, build/lint/database config, migrations, authentication and permissions. Renames flag if either side is sensitive.
 - Without a PR, the result comment and `needs-human` label go on the issue.

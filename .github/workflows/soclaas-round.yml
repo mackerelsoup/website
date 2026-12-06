@@ -154,6 +154,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=$(bun scripts/soclaas/decide.ts flag "$RUNNER_TEMP/names.txt")
+          files=$(bun scripts/soclaas/decide.ts files "$RUNNER_TEMP/names.txt")
           {
             if [ "$(jq length <<<"$flags")" -gt 0 ]; then
               echo '### ⚠️ Sensitive files changed'
@@ -162,6 +163,16 @@ jobs:
               echo
             fi
             echo "Built by the SoCLaaS pipeline from #$N (last round: $ROUND). Read the flagged files before installing, building or running this branch locally."
+            echo
+            echo '### Files changed'
+            echo
+            jq -r '{A: "added", M: "modified", D: "deleted", R: "renamed", C: "copied", T: "type changed"} as $s
+              | .[] | "- \($s[.status[0:1]] // .status): `\(if .oldPath then "\(.oldPath) → \(.path)" else .path end)`"' <<<"$files"
+            echo
+            # The finish job replaces this block with the reviewer's summary.
+            echo '<!-- soclaas-summary -->'
+            echo '_What changed, how it resolves the issue and its impact are added here by the Claude review once the checks pass._'
+            echo '<!-- /soclaas-summary -->'
             echo
             echo "Closes #$N"
           } > "$RUNNER_TEMP/body.md"
@@ -284,6 +295,15 @@ jobs:
           o=$(bun scripts/soclaas/decide.ts outcome outcome.json)
           result=$(jq -r .result <<<"$o")
           pr=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          # Put the reviewer's changes and impact into the PR description.
+          jq -rn --arg v "$VERDICT" --arg n "$N" '($v | fromjson? // {}) | select(.changes and .resolution and .impact)
+            | "### What changed\n\n\(.changes)\n\n### How it resolves #\($n)\n\n\(.resolution)\n\n### Impact\n\n\(.impact)"' > summary.md
+          if [ -n "$pr" ] && [ -s summary.md ]; then
+            gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json body --jq .body > body.md
+            awk -v f=summary.md '/^<!-- soclaas-summary -->$/ { print; while ((getline l < f) > 0) print l; skip = 1; next }
+              /^<!-- \/soclaas-summary -->$/ { skip = 0 } !skip' body.md > new-body.md
+            gh pr edit "$pr" -R "$GITHUB_REPOSITORY" --body-file new-body.md
+          fi
           {
             echo "### SoCLaaS round $ROUND: $result"
             if [ "$(jq '.problems | length' <<<"$o")" -gt 0 ]; then

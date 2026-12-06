@@ -1,8 +1,11 @@
 {
 	"type": "object",
-	"required": ["findings"],
+	"required": ["findings", "changes", "resolution", "impact"],
 	"additionalProperties": false,
 	"properties": {
+		"changes": { "type": "string" },
+		"resolution": { "type": "string" },
+		"impact": { "type": "string" },
 		"findings": {
 			"type": "array",
 			"items": {
