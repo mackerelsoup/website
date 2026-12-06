@@ -219,7 +219,7 @@ jobs:
   # Runs from a clean main, read-only tools, no shell: project hooks on the agent's
   # branch can never see the token.
   review:
-    needs: check
+    needs: [publish, check]
     if: needs.check.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -236,10 +236,19 @@ jobs:
         with:
           name: round-${{ inputs.round }}-pr-diff
           path: ${{ runner.temp }}/review
+      # The PR head, as files to read only. Moved out of the workspace and stripped of
+      # Claude config so nothing in it is loaded as settings, hooks or skills.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.publish.outputs.sha }}
+          path: head
+          persist-credentials: false
       - id: review
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
+          mv head "$RUNNER_TEMP/review/head"
+          rm -rf "$RUNNER_TEMP/review/head/.claude" "$RUNNER_TEMP/review/head/.mcp.json"
           printf '# #%s: %s\n\n%s\n' "$N" "$TITLE" "$BODY" > "$RUNNER_TEMP/review/issue.md"
           npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
           claude -p "$(cat scripts/soclaas/review-prompt.md)

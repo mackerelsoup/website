@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "src/lib/server/permissions.ts": {
-    "mtime": 1796546531.0175157,
-    "seen": 1796546679.9078057,
-    "ast_hash": "d795f3730bf1a8ef4c802b5bd6fcb62c",
+    "mtime": 1796547236.6431649,
+    "seen": 1796547285.4719093,
+    "ast_hash": "2514a15c2badc949754ca5e1d5125ba0",
     "semantic_hash": ""
   },
   "src/lib/server/protected-roots.test.ts": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "src/routes/cloud/files/+page.server.ts": {
-    "mtime": 1796546531.018516,
-    "seen": 1796546679.9078221,
-    "ast_hash": "61553b0a5967cc894a2a29424c09b590",
+    "mtime": 1796547236.6441648,
+    "seen": 1796547285.471927,
+    "ast_hash": "5c6f19a101a82c795fda64dfcf9fbe6b",
     "semantic_hash": ""
   },
   "src/routes/cloud/files/+page.svelte": {
@@ -246,8 +246,8 @@
     "semantic_hash": ""
   },
   "src/routes/cloud/files/components/DiskGauge.svelte": {
-    "mtime": 1796546671.6941862,
-    "seen": 1796546679.907824,
+    "mtime": 1796547236.6441648,
+    "seen": 1796547285.471929,
     "ast_hash": "129a4261002e9ef6a073398fc94b9154",
     "semantic_hash": ""
   },
@@ -468,21 +468,21 @@
     "semantic_hash": ""
   },
   "context/architecture.md": {
-    "mtime": 1796546660.8453064,
-    "seen": 1796546679.907852,
-    "ast_hash": "a7d8f94717635f4b0d7b2c215409b122",
+    "mtime": 1796547236.630533,
+    "seen": 1796547285.471958,
+    "ast_hash": "a27081350d7658bb4baab90eda91e960",
     "semantic_hash": ""
   },
   "context/conventions.md": {
-    "mtime": 1796546531.0060592,
-    "seen": 1796546679.9078531,
-    "ast_hash": "f530ef7facaaba190a16b02698de6277",
+    "mtime": 1796547236.630533,
+    "seen": 1796547285.4719589,
+    "ast_hash": "25d19d0046fb6d083fbd92c7e525810d",
     "semantic_hash": ""
   },
   "context/decisions.md": {
-    "mtime": 1796546660.8468108,
-    "seen": 1796546679.9078538,
-    "ast_hash": "3be3c6ac2b122bf6519104b1bbe6a046",
+    "mtime": 1796547236.63185,
+    "seen": 1796547285.4719598,
+    "ast_hash": "fd3878b591ac42651b25e70b2bce73eb",
     "semantic_hash": ""
   },
   "context/domain.md": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "context/modules/disk-space.md": {
-    "mtime": 1796546677.7162926,
-    "seen": 1796546679.9078584,
-    "ast_hash": "5636ab19c2a0bcf12f0b73046159eb2e",
+    "mtime": 1796547236.6372056,
+    "seen": 1796547285.4719646,
+    "ast_hash": "068926dd05afb188d5e65a480e46b4b3",
     "semantic_hash": ""
   },
   "context/modules/file-browser-ui.md": {
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "context/modules/permissions.md": {
-    "mtime": 1796546531.009516,
-    "seen": 1796546679.9078603,
-    "ast_hash": "218f8da46c06f40a0675c6e7166355c2",
+    "mtime": 1796547236.63773,
+    "seen": 1796547285.4719665,
+    "ast_hash": "ef82599671c5b68833e5a81a192ec961",
     "semantic_hash": ""
   },
   "context/modules/storage-webdav.md": {
@@ -540,9 +540,9 @@
     "semantic_hash": ""
   },
   "context/open-questions.md": {
-    "mtime": 1796546660.8544807,
-    "seen": 1796546679.9078639,
-    "ast_hash": "9c492915cdd50f08e7a4a6d5a6b6cc9f",
+    "mtime": 1796547236.6387959,
+    "seen": 1796547285.47197,
+    "ast_hash": "2d2001e82cdac5e73258b50c5d23c47c",
     "semantic_hash": ""
   },
   "src/lib/server/path-security.test.ts": {
@@ -564,21 +564,21 @@
     "semantic_hash": ""
   },
   "src/routes/cloud/files/download/+server.ts": {
-    "mtime": 1796546531.019516,
-    "seen": 1796546679.9078326,
-    "ast_hash": "28572548ed70ea0abd1793b00bf6721e",
+    "mtime": 1796547236.6451645,
+    "seen": 1796547285.471938,
+    "ast_hash": "77d2b59432a9e2d53d1ab44bf02e9a07",
     "semantic_hash": ""
   },
   ".github/workflows/soclaas-round.yml": {
-    "mtime": 1796546531.0030596,
-    "seen": 1796546679.9077702,
-    "ast_hash": "22f6a63c8cb119b42eb6326646fdc790",
+    "mtime": 1796547266.8696156,
+    "seen": 1796547285.4718685,
+    "ast_hash": "86deb7f555291de96da0b6b8141afac5",
     "semantic_hash": ""
   },
   ".github/workflows/soclaas.yml": {
-    "mtime": 1796546531.0040598,
-    "seen": 1796546679.9077733,
-    "ast_hash": "e27c3afcbb9eca1bf033cba654d78407",
+    "mtime": 1796547236.6295345,
+    "seen": 1796547285.4718714,
+    "ast_hash": "710e960e6fb0b1923923b52b7828153a",
     "semantic_hash": ""
   },
   "scripts/soclaas/decide.test.ts": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "scripts/soclaas/decide.ts": {
-    "mtime": 1796546531.0145166,
-    "seen": 1796546679.907788,
-    "ast_hash": "f6312dbac78bb5d10b14ae5af5e5f082",
+    "mtime": 1796547236.639323,
+    "seen": 1796547285.471888,
+    "ast_hash": "b56ad3125f19ff1be08255f1e9dec684",
     "semantic_hash": ""
   },
   "scripts/soclaas/opencode.json": {
@@ -600,15 +600,15 @@
     "semantic_hash": ""
   },
   "scripts/soclaas/verdict.schema.json": {
-    "mtime": 1796546531.0165176,
-    "seen": 1796546679.9077897,
-    "ast_hash": "7909782c6b98b2329e45b1cd11780e2f",
+    "mtime": 1796547236.6411102,
+    "seen": 1796547285.47189,
+    "ast_hash": "8c7728100ce33ea85a74bb724f1e20a4",
     "semantic_hash": ""
   },
   "context/modules/soclaas-pipeline.md": {
-    "mtime": 1796546531.0105157,
-    "seen": 1796546679.9078612,
-    "ast_hash": "3877300a4dcefb9ae9bf51ddd2893c04",
+    "mtime": 1796547277.8035746,
+    "seen": 1796547285.4719672,
+    "ast_hash": "105878c94b2c89fbceec191d34f12a2c",
     "semantic_hash": ""
   },
   "scripts/soclaas/agent-prompt.md": {
@@ -618,15 +618,27 @@
     "semantic_hash": ""
   },
   "scripts/soclaas/review-prompt.md": {
-    "mtime": 1796546531.0155182,
-    "seen": 1796546679.9078693,
-    "ast_hash": "663ca1e4db86631171a8b24e5f1d5e94",
+    "mtime": 1796547266.8696156,
+    "seen": 1796547285.4719753,
+    "ast_hash": "162a7ffb930153e6c7843a512f90cc11",
     "semantic_hash": ""
   },
   "src/routes/+server.ts": {
     "mtime": 1796477995.4242647,
     "seen": 1796546679.907815,
     "ast_hash": "4284defcad31f18bd9cb4cce1ff8fde8",
+    "semantic_hash": ""
+  },
+  "src/lib/server/access-resolution.test.ts": {
+    "mtime": 1796547236.6421602,
+    "seen": 1796547285.4718938,
+    "ast_hash": "921fee520e6bbaa03f0eb72a52bdf8ff",
+    "semantic_hash": ""
+  },
+  "src/lib/server/access-resolution.ts": {
+    "mtime": 1796547236.6421602,
+    "seen": 1796547285.4718947,
+    "ast_hash": "8e2e69e8cfb8103836ab35d3dfa8d78b",
     "semantic_hash": ""
   }
 }

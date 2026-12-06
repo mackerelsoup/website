@@ -12,14 +12,14 @@
 
 ## Jobs and credentials
 
-| Job     | Does                                                                                                                                             | Credentials                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| gate    | Gathers author, labeller, open blockers (`issue_dependencies_summary.blocked_by`), open agent PR, other active runs; on refusal comments the reason and any runs in progress, then fails the run | issues write, read otherwise                  |
-| code    | Runs OpenCode, diffs against the starting commit (excluding `context/graphify-out/`), runs the stop check, uploads the patch                     | `SOCLAAS_API_KEY`, read-only repo             |
-| publish | `git apply`, commit, push, create/update the draft PR: flagged files, then every changed file, then a summary placeholder                                                            | repo + PR write. No AI, never runs patch code |
-| check   | `bun install --frozen-lockfile`, `bun test`, `bun run check` with placeholder build-time env                                                     | none, read-only                               |
-| review  | Claude Code from a clean `main`, tools `Read,Grep,Glob` only, issue and `pr.diff` as files in a separate dir                                     | `CLAUDE_CODE_OAUTH_TOKEN`, read-only          |
-| finish  | Calls `outcome`, fills the PR summary from the verdict's `changes`, `resolution` and `impact`, comments problems and suggestions, marks ready / labels `needs-human` / uploads feedback for the next round                     | issues + PR write                             |
+| Job     | Does                                                                                                                                                                                                       | Credentials                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| gate    | Gathers author, labeller, open blockers (`issue_dependencies_summary.blocked_by`), open agent PR, other active runs; on refusal comments the reason and any runs in progress, then fails the run           | issues write, read otherwise                  |
+| code    | Runs OpenCode, diffs against the starting commit (excluding `context/graphify-out/`), runs the stop check, uploads the patch                                                                               | `SOCLAAS_API_KEY`, read-only repo             |
+| publish | `git apply`, commit, push, create/update the draft PR: flagged files, then every changed file, then a summary placeholder                                                                                  | repo + PR write. No AI, never runs patch code |
+| check   | `bun install --frozen-lockfile`, `bun test`, `bun run check` with placeholder build-time env                                                                                                               | none, read-only                               |
+| review  | Claude Code from a clean `main`, tools `Read,Grep,Glob` only, issue, `pr.diff` and the PR head (`head/`, `.claude` removed) as files in a separate dir                                                     | `CLAUDE_CODE_OAUTH_TOKEN`, read-only          |
+| finish  | Calls `outcome`, fills the PR summary from the verdict's `changes`, `resolution` and `impact`, comments problems and suggestions, marks ready / labels `needs-human` / uploads feedback for the next round | issues + PR write                             |
 
 Versions are pinned in `soclaas-round.yml` (`OPENCODE_VERSION`, `CLAUDE_CODE_VERSION`). Artifacts are named `round-<n>-{patch,pr-diff,check-log,feedback}`.
 
