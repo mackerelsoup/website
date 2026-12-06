@@ -1,0 +1,121 @@
+# SoCLaaS queue: every open issue labelled SoClaas-ready waits its turn, earliest label
+# first, and one pipeline run (soclaas.yml) goes at a time. Each queued issue keeps one
+# status comment, updated in place. The decisions live in scripts/soclaas/decide.ts
+# (planQueue). See context/modules/soclaas-pipeline.md.
+name: SoCLaaS queue
+
+on:
+  issues:
+    # Closing an issue can unblock another.
+    types: [labeled, unlabeled, closed]
+  # Sent by a pipeline run as it ends, with that run's id.
+  workflow_dispatch:
+    inputs:
+      finished:
+        description: Id of a pipeline run that is ending (ignored as active)
+        required: false
+        default: ''
+  # Catches what sends no event, such as a blocker link removed.
+  schedule:
+    - cron: '17 * * * *'
+
+permissions: {}
+
+# One pass at a time, so two passes never start two runs. A newer pending pass replaces
+# an older one, which is fine: each pass reads the whole queue again.
+concurrency:
+  group: soclaas-queue
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  LABEL: SoClaas-ready
+  MARK: '<!-- soclaas-status -->'
+
+jobs:
+  queue:
+    if: github.event_name != 'issues' || github.event.action == 'closed' || github.event.label.name == 'SoClaas-ready'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          FINISHED: ${{ inputs.finished }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          # Creates or edits the issue's one status comment; skips it if unchanged.
+          status() {
+            local body="$2"$'\n\n'"$MARK" id
+            id=$(gh api --paginate "repos/$R/issues/$1/comments" \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARK\"))) | .id" | tail -n1)
+            if [ -z "$id" ]; then gh issue comment "$1" -R "$R" --body "$body"
+            elif [ "$(gh api "repos/$R/issues/comments/$id" --jq .body)" != "$body" ]; then
+              gh api -X PATCH "repos/$R/issues/comments/$id" -f body="$body" > /dev/null
+            fi
+          }
+
+          # The pipeline run in progress, if any: its issue number, or 0 if unreadable.
+          title=$(gh run list -R "$R" --workflow soclaas.yml --limit 20 --json databaseId,status,displayTitle \
+            --jq "[.[] | select(.status != \"completed\" and (.databaseId | tostring) != \"$FINISHED\")][0].displayTitle // empty")
+          running=null
+          if [ -n "$title" ]; then running=$([[ "$title" =~ ^SoCLaaS\ \#([0-9]+)$ ]] && echo "${BASH_REMATCH[1]}" || echo 0); fi
+
+          : > issues.jsonl
+          for n in $(gh issue list -R "$R" --label "$LABEL" --state open --limit 100 --json number --jq '.[].number'); do
+            gh api "repos/$R/issues/$n" > issue.json
+            blockers=$(jq '.issue_dependencies_summary.blocked_by' issue.json)
+            # Fail closed: a missing summary prints null, which must not read as zero blockers.
+            [[ "$blockers" =~ ^[0-9]+$ ]] || { echo "::error::No blocker count for #$n: $blockers"; exit 1; }
+            # Who added the label last, and when.
+            labelled=$(gh api --paginate "repos/$R/issues/$n/events" \
+              --jq ".[] | select(.event == \"labeled\" and .label.name == \"$LABEL\") | [.actor.login, .created_at] | @tsv" | tail -n1)
+            prs=$(gh pr list -R "$R" --head "soclaas/issue-$n" --state open --json number --jq 'length')
+            jq -n --argjson n "$n" --arg author "$(jq -r .user.login issue.json)" \
+              --arg labeller "$(cut -f1 <<<"$labelled")" --arg at "$(cut -f2 <<<"$labelled")" \
+              --argjson blockers "$blockers" --argjson prs "$prs" \
+              '{number: $n, author: $author, labeller: $labeller, labelledAt: $at, openBlockers: $blockers, openAgentPr: ($prs > 0)}' >> issues.jsonl
+          done
+          jq -s --arg owner "$OWNER" --argjson running "$running" '{owner: $owner, running: $running, issues: .}' issues.jsonl > queue.json
+          plan=$(bun scripts/soclaas/decide.ts queue queue.json)
+          echo "$plan"
+
+          # Start first: the label comes off only once the run is dispatched, so a failed
+          # dispatch leaves the issue queued for the next pass.
+          start=$(jq -r '.start // empty' <<<"$plan")
+          if [ -n "$start" ]; then
+            gh workflow run soclaas.yml -R "$R" --ref main -f issue="$start"
+            gh issue edit "$start" -R "$R" --remove-label "$LABEL"
+            # Wait until the run is listed, so the next pass sees it as active.
+            url=""
+            for _ in $(seq 24); do
+              url=$(gh run list -R "$R" --workflow soclaas.yml --event workflow_dispatch --limit 10 --json url,status,displayTitle \
+                --jq ".[] | select(.status != \"completed\" and .displayTitle == \"SoCLaaS #$start\") | .url" | head -n1)
+              [ -n "$url" ] && break
+              sleep 5
+            done
+            [ -n "$url" ] || { echo "::error::The run for #$start did not appear"; exit 1; }
+            status "$start" "**SoCLaaS:** started. $url"
+          fi
+
+          while IFS=$'\t' read -r n reason; do
+            [ -n "$n" ] || continue
+            gh issue edit "$n" -R "$R" --remove-label "$LABEL"
+            status "$n" "**SoCLaaS:** not queued. $reason Add the \`$LABEL\` label again to retry."
+          done < <(jq -r '.refuse[] | [.number, .reason] | @tsv' <<<"$plan")
+
+          for n in $(jq -r '.status[].number' <<<"$plan"); do
+            status "$n" "$(jq -r --argjson n "$n" '.status[] | select(.number == $n) | .body' <<<"$plan")"
+          done

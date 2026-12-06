@@ -9,6 +9,16 @@ on:
       round:
         type: number
         required: true
+      issue:
+        type: number
+        required: true
+      # The issue as it was when the run started; comments are never read.
+      title:
+        type: string
+        required: true
+      body:
+        type: string
+        required: true
     secrets:
       SOCLAAS_API_KEY:
         required: true
@@ -27,11 +37,10 @@ defaults:
 
 env:
   ROUND: ${{ inputs.round }}
-  N: ${{ github.event.issue.number }}
-  BRANCH: soclaas/issue-${{ github.event.issue.number }}
-  # The issue as it was when the label was added; comments are never read.
-  TITLE: ${{ github.event.issue.title }}
-  BODY: ${{ github.event.issue.body }}
+  N: ${{ inputs.issue }}
+  BRANCH: soclaas/issue-${{ inputs.issue }}
+  TITLE: ${{ inputs.title }}
+  BODY: ${{ inputs.body }}
   OPENCODE_VERSION: 1.19.6
   CLAUDE_CODE_VERSION: 2.1.337
 
