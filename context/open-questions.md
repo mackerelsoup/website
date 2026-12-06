@@ -64,6 +64,6 @@ Removed 2026-12-05: `hasAccess`, `assemble`, `webdav.readFile`, `getUploadSessio
 
 | Was | Now |
 |---|---|
-| No cancel upload | `c` key and UploadBlock button; aborts fetches, closes the EventSource, POSTs `/cloud/files/upload/cancel` which deletes the batch's chunk dirs (skipping transfers already finalizing/done) and ends the SSE session |
+| No cancel upload | `c` key and UploadBlock button; aborts fetches (init included), closes the EventSource, POSTs `/cloud/files/upload/cancel` which tombstones the batch (late inits refuse), deletes the batch's chunk dirs (skipping transfers already finalizing/done) and ends the SSE session |
 | Concurrent upload starts unguarded | `UploadManager.start` refuses unless `idle`/`error`; `u`, `U`, toolbar buttons and drop are blocked with a hint while an upload runs |
-| Unclear: concurrent uploads and cancel | Settled by issue #27: one upload at a time; cancel as above |
+| Unclear: concurrent uploads and cancel | Settled by issue #27: one upload at a time; cancel as above; per-run cancellation state so a restart cannot revive a cancelled run |

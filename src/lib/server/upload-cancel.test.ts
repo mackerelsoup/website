@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { cancellableTransfers, type ChunkTransfer } from './chunk-transfer';
+import { cancellableTransfers, initCancelVerdict, type ChunkTransfer } from './chunk-transfer';
 
 function transfer(over: Partial<ChunkTransfer>): ChunkTransfer {
 	return {
@@ -35,4 +35,16 @@ test('transfers already saving or done are left for finalize to clean up', () =>
 test('an unknown batch cancels nothing', () => {
 	expect(cancellableTransfers([transfer({})], 'nope')).toEqual([]);
 	expect(cancellableTransfers([], 'batch-1')).toEqual([]);
+});
+
+test('an init for a live batch registers normally', () => {
+	expect(initCancelVerdict(undefined, false)).toEqual({ refuse: false, removeDir: false });
+	expect(initCancelVerdict(undefined, true)).toEqual({ refuse: false, removeDir: false });
+});
+
+test('an init for a cancelled batch is refused, dir or not', () => {
+	// tombstone seen before anything was created — nothing to clean up
+	expect(initCancelVerdict(1000, false)).toEqual({ refuse: true, removeDir: false });
+	// tombstone landed while the init was parked on its mkdir — the fresh dir goes again
+	expect(initCancelVerdict(1000, true)).toEqual({ refuse: true, removeDir: true });
 });
