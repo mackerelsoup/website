@@ -1,8 +1,9 @@
 import { tick } from 'svelte';
 import { invalidateAll } from '$app/navigation';
 import { computeTransferId, totalChunks, CHUNK_SIZE } from '$lib/upload-constants';
+import { keepBothRenames, type ConflictChoice } from '$lib/upload-conflicts';
 
-export type UploadPhase = 'idle' | 'uploading' | 'saving' | 'done' | 'error';
+export type UploadPhase = 'idle' | 'conflict' | 'uploading' | 'saving' | 'done' | 'error';
 
 /**
  * Drives the chunked upload flow for the files page: sends each file in
@@ -13,6 +14,10 @@ export type UploadPhase = 'idle' | 'uploading' | 'saving' | 'done' | 'error';
 export class UploadManager {
 	phase = $state<UploadPhase>('idle');
 	error = $state('');
+
+	// conflict prompt — the pre-check found these target names in the folder already
+	clashes = $state<string[]>([]);
+	private conflictResolve: ((choice: ConflictChoice) => void) | null = null;
 
 	// "uploading" phase — client-driven, chunk-by-chunk progress
 	percent = $state(0);
@@ -36,6 +41,29 @@ export class UploadManager {
 
 	dismissError() {
 		this.phase = 'idle';
+	}
+
+	/** Answer the once-per-batch conflict prompt; the paused run() continues. */
+	resolveConflict(choice: ConflictChoice) {
+		const resolve = this.conflictResolve;
+		this.conflictResolve = null;
+		this.clashes = [];
+		resolve?.(choice);
+	}
+
+	/** Which of `names` already exist in destPath (one batch request). */
+	private async checkExisting(destPath: string, names: string[]): Promise<string[]> {
+		if (!names.length) return [];
+		const res = await fetch('/cloud/files/upload/check', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ destPath, filenames: names })
+		});
+		if (!res.ok) {
+			throw new Error(`Upload failed: could not check for existing files (HTTP ${res.status})`);
+		}
+		const data = await res.json();
+		return data.existing ?? [];
 	}
 
 	pause() {
@@ -119,11 +147,45 @@ export class UploadManager {
 		this.phase = 'uploading';
 		await tick();
 
-		this.uploadingTotal = fileList.length;
+		// one pre-check per batch: which target names does the folder already
+		// have? if any, the user is asked once, before anything is sent
+		const targets = fileList.map((f) => (useRelativePaths ? f.webkitRelativePath || f.name : f.name));
+		const existing = await this.checkExisting(destPath, targets);
+		let plan = fileList.map((file, i) => ({ file, target: targets[i] }));
+		let overwrite = false;
+		if (existing.length) {
+			this.clashes = existing;
+			this.phase = 'conflict';
+			const choice = await new Promise<ConflictChoice>((resolve) => {
+				this.conflictResolve = resolve;
+			});
+			if (choice === 'overwrite') {
+				overwrite = true;
+			} else if (choice === 'skip') {
+				plan = plan.filter((p) => !existing.includes(p.target));
+			} else if (choice === 'keep-both') {
+				// clashing targets move to name (1).ext, incrementing until free
+				const renames = await keepBothRenames(targets, existing, (names) =>
+					this.checkExisting(destPath, names)
+				);
+				plan = plan.map((p, i) => ({ file: p.file, target: renames[i] ?? p.target }));
+			}
+		}
 
-		for (let f = 0; f < fileList.length; f++) {
-			const file = fileList[f];
-			const filename = useRelativePaths ? file.webkitRelativePath || file.name : file.name;
+		this.uploadingTotal = plan.length;
+		if (!plan.length) {
+			// everything was skipped — nothing to send
+			es.close();
+			this.phase = 'done';
+			setTimeout(() => {
+				this.phase = 'idle';
+				invalidateAll();
+			}, 1200);
+			return;
+		}
+
+		for (let f = 0; f < plan.length; f++) {
+			const { file, target: filename } = plan[f];
 			this.phase = 'uploading';
 			this.uploadingFilename = filename;
 			this.uploadingIndex = f + 1;
@@ -144,7 +206,8 @@ export class UploadManager {
 					size: file.size,
 					totalChunks: total,
 					fileIndex: f,
-					totalFiles: fileList.length
+					totalFiles: plan.length,
+					overwrite
 				})
 			});
 
@@ -177,7 +240,7 @@ export class UploadManager {
 					index: String(i),
 					uploadId,
 					fileIndex: String(f),
-					totalFiles: String(fileList.length)
+					totalFiles: String(plan.length)
 				});
 
 				const startedAt = performance.now();

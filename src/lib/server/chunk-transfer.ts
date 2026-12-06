@@ -15,6 +15,7 @@ export interface ChunkTransfer {
 	totalChunks: number
 	createdAt: number
 	dir: string
+	overwrite: boolean   // client explicitly chose to replace an existing target
 	finalizing: boolean   // claimed by the first finalize attempt
 	done: boolean         // file written to WebDAV; chunk dir already removed
 }
@@ -29,14 +30,21 @@ export function isValidTransferId(id: unknown): id is string {
 // idempotent: returns existing entry if transferId already seen
 export async function createChunkTransfer(meta: {
 	transferId: string; destPath: string; filename: string
-	size: number; totalChunks: number
+	size: number; totalChunks: number; overwrite?: boolean
 }): Promise<ChunkTransfer> {
 	const existing = transfers.get(meta.transferId)
 	if (existing && !existing.done) return existing
 
 	const dir = join(ROOT, meta.transferId)
 	await mkdir(dir, { recursive: true })
-	const transfer: ChunkTransfer = { ...meta, createdAt: Date.now(), dir, finalizing: false, done: false }
+	const transfer: ChunkTransfer = {
+		...meta,
+		overwrite: meta.overwrite === true,
+		createdAt: Date.now(),
+		dir,
+		finalizing: false,
+		done: false
+	}
 	transfers.set(meta.transferId, transfer)
 	return transfer
 }

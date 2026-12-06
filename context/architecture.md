@@ -21,7 +21,7 @@ Module docs: [auth-and-identity](modules/auth-and-identity.md), [permissions](mo
 | `/` | Redirects to `/cloud` ([+server.ts](../src/routes/+server.ts)) |
 | `/cloud` | WebDAV health check; redirects to `/cloud/files` if reachable, else offline scene ([+page.server.ts](../src/routes/cloud/+page.server.ts)) |
 | `/cloud/files` | Browser load and actions: requestFolder, rename, delete, deleteMany, createFolder ([+page.server.ts](../src/routes/cloud/files/+page.server.ts)) |
-| `/cloud/files/upload/init` (POST), `/chunk` (PUT), `/cloud/files/upload-progress` (GET, SSE) | Upload API: [init](../src/routes/cloud/files/upload/init/+server.ts), [chunk](../src/routes/cloud/files/upload/chunk/+server.ts), [progress](../src/routes/cloud/files/upload-progress/+server.ts) |
+| `/cloud/files/upload/init` (POST), `/check` (POST), `/chunk` (PUT), `/cloud/files/upload-progress` (GET, SSE) | Upload API: [init](../src/routes/cloud/files/upload/init/+server.ts), [check](../src/routes/cloud/files/upload/check/+server.ts), [chunk](../src/routes/cloud/files/upload/chunk/+server.ts), [progress](../src/routes/cloud/files/upload-progress/+server.ts) |
 | `/cloud/files/download` (POST) | Download a selection; `?check` only reports a refusal ([+server.ts](../src/routes/cloud/files/download/+server.ts)) |
 | `/cloud/file` | Streaming download proxy ([+server.ts](../src/routes/cloud/file/+server.ts)) |
 | `/cloud/api/disk-space` | Disk JSON ([+server.ts](../src/routes/cloud/api/disk-space/+server.ts)) |
@@ -40,9 +40,9 @@ Required level per caller (from code): `/cloud/files` load: any. `rename`, `dele
 ## Upload pipeline (end to end)
 
 1. Client opens an EventSource on upload-progress with a per-batch `uploadId` (server creates the session on demand).
-2. Per file the client computes a deterministic `transferId` (SHA-256 of dest, name, size, mtime) and POSTs init. Server validates `transferId` and the path, checks `edit` on `destPath`, registers the transfer (409 if the id already belongs to another destination or filename), and returns already-received chunk indices or `done`.
+2. Per batch the client POSTs the target names to `upload/check`, which reports which already exist in the folder; on clashes the user picks once (overwrite / skip / keep both — keep both renames to `name (1).ext` until free). Per file the client then computes a deterministic `transferId` (SHA-256 of dest, name, size, mtime) and POSTs init. Server validates `transferId` and the path, checks `edit` on `destPath`, refuses (409) an existing target unless init carried `overwrite: true`, registers the transfer (409 if the id already belongs to another destination or filename), and returns already-received chunk indices or `done`.
 3. Client PUTs missing 5 MiB chunks sequentially (3 attempts each). Chunks are written to `<tmpdir>/cloud-uploads/<transferId>/chunk.<n>`; access is re-checked on the stored `destPath`.
-4. When all chunks are present (checked on chunk PUT, and on init for resume) one caller wins `claimFinalize`; `finalizeFile` streams chunks in order into a WebDAV PUT (overwrite true), emitting throttled `saving` SSE events. On success `markDone` deletes the chunk dir and keeps a tombstone. `complete` is emitted when `fileIndex === totalFiles - 1`.
+4. When all chunks are present (checked on chunk PUT, and on init for resume) one caller wins `claimFinalize`; `finalizeFile` re-checks that the target does not exist (or the transfer carries `overwrite`) and streams chunks in order into a WebDAV PUT, emitting throttled `saving` SSE events. On success `markDone` deletes the chunk dir and keeps a tombstone. `complete` is emitted when `fileIndex === totalFiles - 1`.
 5. Client sees `complete`, closes the EventSource, resets after 1.2 s and calls `invalidateAll()`.
 
 Detail: [upload-pipeline.md](modules/upload-pipeline.md).
