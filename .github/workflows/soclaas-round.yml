@@ -9,8 +9,9 @@ on:
       round:
         type: number
         required: true
+      # A string: a dispatched run passes the number as one, which a number input rejects.
       issue:
-        type: number
+        type: string
         required: true
       # The issue as it was when the run started; comments are never read.
       title:
