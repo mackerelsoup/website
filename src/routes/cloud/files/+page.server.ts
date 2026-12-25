@@ -3,8 +3,9 @@ import type { PageServerLoad, Actions } from './$types';
 import { listDirectory, moveItem, deleteItem, exists, createDirectory,  } from '$lib/webdav';
 import { redirect, fail, isActionFailure } from '@sveltejs/kit';
 import { getAccessLevel, loadGrants, resolveAccessLevel, isAdmin } from '$lib/server/permissions';
-import { isValidItemName, validateFolderName } from '$lib/server/path-utils';
+import { isSafePath, isValidItemName, validateFolderName } from '$lib/server/path-utils';
 import { canModify } from '$lib/server/protected-roots';
+import { canMoveInto } from '$lib/cabinet/model';
 import { visibleSiblings } from '$lib/server/siblings';
 import { deleteManyItems } from '$lib/server/bulk-delete';
 import { db } from '$lib/server/db';
@@ -154,6 +155,71 @@ export const actions: Actions = {
 		}
 
 		backToPath(returnPath);
+	},
+
+	/** Move the posted items into the folder `dest`. Nothing already there is overwritten. */
+	move: async ({ request, locals }) => {
+		const form = await request.formData();
+		const paths = form.getAll('path').map(String);
+		const isDirectoryType = form.getAll('isDirectory').map(String);
+		const dest = String(form.get('dest') ?? '');
+		const login = locals.tailscaleIdentity?.login;
+
+		if (
+			!paths.length ||
+			paths.length !== isDirectoryType.length ||
+			![dest, ...paths].every((p) => isSafePath(p) && !p.endsWith('/'))
+		) {
+			return fail(400, { message: 'Invalid path' });
+		}
+		if (!paths.every((p) => canMoveInto(p, dest))) {
+			return fail(400, { message: 'An item cannot be moved into itself or where it already is' });
+		}
+
+		// like deleteMany: refuse the whole batch before moving any of it
+		const grants = await loadGrants(login);
+		if (resolveAccessLevel(grants, login, dest) !== 'edit') {
+			return fail(403, { message: 'You cannot change the destination folder' });
+		}
+		// grants go by path, so moving a folder would lift a view-only grant somewhere inside it
+		const holdsViewOnly = (path: string) =>
+			grants.some(
+				(g) => !g.general && g.access !== 'edit' && g.folderPath.startsWith(`${path}/`)
+			);
+		if (
+			paths.some((p) => !canModify(resolveAccessLevel(grants, login, p), p) || holdsViewOnly(p))
+		) {
+			return fail(403, { message: 'You cannot move one or more of these items' });
+		}
+
+		const taken: string[] = [];
+		const failed = await deleteManyItems(
+			paths,
+			isDirectoryType.map((d) => d === 'true'),
+			async (path, isDirectory) => {
+				const name = path.slice(path.lastIndexOf('/') + 1);
+				try {
+					const to = `${dest}/${name}`;
+					await moveItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path, to, isDirectory);
+				} catch (e) {
+					if ((e as { status?: number }).status === 412) taken.push(name);
+					else console.error('move failed', e);
+					throw e;
+				}
+			}
+		);
+		if (!failed.length) return { success: true };
+		const other = failed.filter((name) => !taken.includes(name));
+		return {
+			success: false,
+			message: [
+				`Moved ${paths.length - failed.length} of ${paths.length}.`,
+				taken.length ? `Already in that folder: ${taken.join(', ')}.` : '',
+				other.length ? `Failed: ${other.join(', ')}.` : ''
+			]
+				.filter(Boolean)
+				.join(' ')
+		};
 	},
 
   createFolder: async ({ request, locals }) => {

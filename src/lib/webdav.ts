@@ -80,7 +80,7 @@ export async function moveItem(url: string, username: string, password: string, 
   });
 
   if (!res.ok) {
-    throw new Error(`Move failed: ${res.status} ${res.statusText}`);
+    throw Object.assign(new Error(`Move failed: ${res.status} ${res.statusText}`), { status: res.status });
   }
 }
 
