@@ -180,9 +180,9 @@
     "semantic_hash": "d1d539cbe73b7b582d8f7fd69e34f949"
   },
   "src/lib/webdav.ts": {
-    "mtime": 1796477995.4232655,
-    "seen": 1796546679.907813,
-    "ast_hash": "2242e6e7851a35d3cfbbd9d196cb99b0",
+    "mtime": 1798206174.323392,
+    "seen": 1798206610.171054,
+    "ast_hash": "462f42c910a6f94bac88530c2de2c0cf",
     "semantic_hash": ""
   },
   "src/routes/+layout.svelte": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "src/routes/cloud/files/+page.server.ts": {
-    "mtime": 1796548245.9340796,
-    "seen": 1796549518.739129,
-    "ast_hash": "932c417941166c485b8faa76903c1dbf",
+    "mtime": 1798206174.3253927,
+    "seen": 1798206610.171089,
+    "ast_hash": "73006cd6bde7e2b21856ef20022f38f9",
     "semantic_hash": ""
   },
   "src/routes/cloud/files/+page.svelte": {
@@ -528,9 +528,9 @@
     "semantic_hash": ""
   },
   "context/modules/storage-webdav.md": {
-    "mtime": 1796548245.9290483,
-    "seen": 1796549518.7391708,
-    "ast_hash": "e0972e71069d18adbc71d9acd4623444",
+    "mtime": 1798206602.1629286,
+    "seen": 1798206610.17117,
+    "ast_hash": "1c72b155a40ea4855f22e44e66bab5fd",
     "semantic_hash": ""
   },
   "context/modules/upload-pipeline.md": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/soclaas-round.yml": {
-    "mtime": 1796549418.3762107,
-    "seen": 1796549518.7390692,
-    "ast_hash": "29b8bb59bf7f46e629c2a61971ea7045",
+    "mtime": 1796557742.175449,
+    "seen": 1798206610.170918,
+    "ast_hash": "8676e2f91c105148f86c7fa16c992c7f",
     "semantic_hash": ""
   },
   ".github/workflows/soclaas.yml": {
@@ -657,6 +657,654 @@
     "mtime": 1796548245.932551,
     "seen": 1796549518.7390985,
     "ast_hash": "199a48bd7ec17bf60f8cb8fef9c7e942",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/Accordion.svelte": {
+    "mtime": 1798206230.337947,
+    "seen": 1798206610.1709642,
+    "ast_hash": "edfd744dffad5c401af7d4fb99edbb54",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/Actions.svelte": {
+    "mtime": 1798206247.2148035,
+    "seen": 1798206610.1709666,
+    "ast_hash": "fa99830cbd956d8e85bc17cf98541667",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/Cabinet.svelte": {
+    "mtime": 1798206247.3183117,
+    "seen": 1798206610.1709685,
+    "ast_hash": "973fc2f65fbc73c3da2a20a088e1125a",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/Drawer.svelte": {
+    "mtime": 1798206230.3369396,
+    "seen": 1798206610.1709707,
+    "ast_hash": "49fbde782f789115266a59c57d4052da",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/Sheet.svelte": {
+    "mtime": 1798206247.4158943,
+    "seen": 1798206610.1709723,
+    "ast_hash": "a0860a404f9d41625572964ee6523166",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/Sidebar.svelte": {
+    "mtime": 1798206247.478358,
+    "seen": 1798206610.170974,
+    "ast_hash": "ab60c2df16560e7a4e0ccdb2b35f1271",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/accordion-geometry.ts": {
+    "mtime": 1798136907.4128003,
+    "seen": 1798206610.170991,
+    "ast_hash": "524dc44eefd2175548ed29d02b0c947c",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/model.test.ts": {
+    "mtime": 1798206247.542145,
+    "seen": 1798206610.1709955,
+    "ast_hash": "5f23bbcd6828f4b887e5d35221ed0eed",
+    "semantic_hash": ""
+  },
+  "src/lib/cabinet/model.ts": {
+    "mtime": 1798206174.3243945,
+    "seen": 1798206610.1709976,
+    "ast_hash": "f86f09cd79cc85b45e3772ff95037bc4",
+    "semantic_hash": ""
+  },
+  "src/lib/server/cabinet-access.ts": {
+    "mtime": 1798163619.263131,
+    "seen": 1798206610.171013,
+    "ast_hash": "e7bd392b8467d7d0df4589b1e11b5afe",
+    "semantic_hash": ""
+  },
+  "src/lib/server/cabinet-index.test.ts": {
+    "mtime": 1798163619.225112,
+    "seen": 1798206610.1710145,
+    "ast_hash": "e4a0acc93ac6b19010c850b59d7833a2",
+    "semantic_hash": ""
+  },
+  "src/lib/server/cabinet-index.ts": {
+    "mtime": 1798163619.1842077,
+    "seen": 1798206610.1710162,
+    "ast_hash": "dace4be1bd3b2986af37ad0ad3b3ea24",
+    "semantic_hash": ""
+  },
+  "src/params/cabinet.ts": {
+    "mtime": 1798163619.143187,
+    "seen": 1798206610.1710553,
+    "ast_hash": "d59768e7e99ac9191a63191f34fb8ae4",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/[root=cabinet]/+layout.server.ts": {
+    "mtime": 1798163619.3020551,
+    "seen": 1798206610.1710646,
+    "ast_hash": "12d2a31a4022281378171a7ad95fb24a",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/[root=cabinet]/+layout.svelte": {
+    "mtime": 1798163619.3404515,
+    "seen": 1798206610.171066,
+    "ast_hash": "865cd070ba9c28238bce8eb97690ded7",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/[root=cabinet]/[...path]/+page.server.ts": {
+    "mtime": 1798163619.378469,
+    "seen": 1798206610.1710677,
+    "ast_hash": "5466650b776c2facc38813fa302800aa",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/[root=cabinet]/[...path]/+page.svelte": {
+    "mtime": 1798163619.4193895,
+    "seen": 1798206610.1710691,
+    "ast_hash": "8adf766601baf15253fb974550ce6f81",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/cabinet-test/[root]/+layout.server.ts": {
+    "mtime": 1798136890.7931988,
+    "seen": 1798206610.1710765,
+    "ast_hash": "99fe46636d265fbaa31c453e08a1d671",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/cabinet-test/[root]/[...path]/+page.server.ts": {
+    "mtime": 1798136890.8138597,
+    "seen": 1798206610.1710784,
+    "ast_hash": "c03e0f61db28c3167fed50f5d9853842",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/cabinet-test/[root]/[...path]/+page.svelte": {
+    "mtime": 1798206230.3389528,
+    "seen": 1798206610.1710799,
+    "ast_hash": "8b9925ef6811d481119333c6875c055b",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/cabinet-test/fixtures.ts": {
+    "mtime": 1798136969.7602437,
+    "seen": 1798206610.1710815,
+    "ast_hash": "675a0eb96150a77d683e26f1540497e9",
+    "semantic_hash": ""
+  },
+  "src/routes/cloud/files/+layout.svelte": {
+    "mtime": 1798163619.4619179,
+    "seen": 1798206610.171087,
+    "ast_hash": "be7add6735a5b48c6f3db7f2a75491b2",
+    "semantic_hash": ""
+  },
+  "static/cabinet/manifest.json": {
+    "mtime": 1798136650.7344244,
+    "seen": 1798206610.1711307,
+    "ast_hash": "94b54d0a176b52108d29717f37c61876",
+    "semantic_hash": ""
+  },
+  "docs/handoff-file-cabinet.md": {
+    "mtime": 1798206602.166436,
+    "seen": 1798206610.1711824,
+    "ast_hash": "548d2ae9e15d2de4d872628ad6e4750d",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_back.webp": {
+    "mtime": 1798136650.698804,
+    "seen": 1798206610.1711934,
+    "ast_hash": "2e577741aea776915ad532b74d504261",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_front.webp": {
+    "mtime": 1798136650.698804,
+    "seen": 1798206610.1711955,
+    "ast_hash": "3b3e7f0e506abdb0bdbd6b7d87c92104",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p0.webp": {
+    "mtime": 1798136650.6998074,
+    "seen": 1798206610.171197,
+    "ast_hash": "c23e7080a79a05634e53c36c35db90b8",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p1.webp": {
+    "mtime": 1798136650.7008061,
+    "seen": 1798206610.1711984,
+    "ast_hash": "1a379cbc2b794e4548cb5e7b7776b113",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p10.webp": {
+    "mtime": 1798136650.7008061,
+    "seen": 1798206610.1712,
+    "ast_hash": "0aa65390dfb9669e68e494acd4f04b9f",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p11.webp": {
+    "mtime": 1798136650.7008061,
+    "seen": 1798206610.1712012,
+    "ast_hash": "bf1673183b2265618a87d953f63bc828",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p2.webp": {
+    "mtime": 1798136650.702234,
+    "seen": 1798206610.171203,
+    "ast_hash": "489fb6df367992c3f562c79379d9f40f",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p3.webp": {
+    "mtime": 1798136650.7027392,
+    "seen": 1798206610.171204,
+    "ast_hash": "807b057eb1d638a9e42c8af6054c4177",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p4.webp": {
+    "mtime": 1798136650.7027392,
+    "seen": 1798206610.1712055,
+    "ast_hash": "fb8d8696cc3aba673c61657c6d8ab280",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p5.webp": {
+    "mtime": 1798136650.7037458,
+    "seen": 1798206610.171207,
+    "ast_hash": "f4f8ab8df1981cad5e20cbb7a71f720f",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p6.webp": {
+    "mtime": 1798136650.704252,
+    "seen": 1798206610.1712084,
+    "ast_hash": "c0e2a616d9333cd8c45a01c2d28be465",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p7.webp": {
+    "mtime": 1798136650.704252,
+    "seen": 1798206610.17121,
+    "ast_hash": "1c9f6d9492f6334694f29ec6f54afa09",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p8.webp": {
+    "mtime": 1798136650.7052565,
+    "seen": 1798206610.1712115,
+    "ast_hash": "dd9cbab9e255bb4a2e427d9ef40391df",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_0_p9.webp": {
+    "mtime": 1798136650.7052565,
+    "seen": 1798206610.171213,
+    "ast_hash": "e5923083ac08603e9c4890c79beb1fdc",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_back.webp": {
+    "mtime": 1798136650.7052565,
+    "seen": 1798206610.171214,
+    "ast_hash": "aeeb0476dd80fbdf13a33167e2f90fe6",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_front.webp": {
+    "mtime": 1798136650.7052565,
+    "seen": 1798206610.171215,
+    "ast_hash": "09d02a31ead2df7c315dbeb02f96444f",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p0.webp": {
+    "mtime": 1798136650.7067611,
+    "seen": 1798206610.1712167,
+    "ast_hash": "1a87ae883168d3f38757f47725d436bb",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p1.webp": {
+    "mtime": 1798136650.707768,
+    "seen": 1798206610.171218,
+    "ast_hash": "e64a59892b9c1aaf8db1cfc22dfd2496",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p10.webp": {
+    "mtime": 1798136650.707768,
+    "seen": 1798206610.171219,
+    "ast_hash": "c2efda774fbf58a4e1f74b1b65c26fbb",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p11.webp": {
+    "mtime": 1798136650.7087681,
+    "seen": 1798206610.1712205,
+    "ast_hash": "c87d99533b08fb80c3a2a5dea5a48491",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p2.webp": {
+    "mtime": 1798136650.7087681,
+    "seen": 1798206610.1712217,
+    "ast_hash": "9bec07861879a8a95ee771a24f9e95ff",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p3.webp": {
+    "mtime": 1798136650.7087681,
+    "seen": 1798206610.1712234,
+    "ast_hash": "9cac194571172991502bf41b090d2bfa",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p4.webp": {
+    "mtime": 1798136650.7097676,
+    "seen": 1798206610.1712248,
+    "ast_hash": "6d6e96d84cdaf017ac1174fba25ddb46",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p5.webp": {
+    "mtime": 1798136650.7097676,
+    "seen": 1798206610.171226,
+    "ast_hash": "af6203e640875a199087b13e1c6395f9",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p6.webp": {
+    "mtime": 1798136650.710768,
+    "seen": 1798206610.1712275,
+    "ast_hash": "3b052da93921437bd90e4a6bfb66f6d7",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p7.webp": {
+    "mtime": 1798136650.710768,
+    "seen": 1798206610.1712291,
+    "ast_hash": "a3482491e6bbc000afadbeb4a66be998",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p8.webp": {
+    "mtime": 1798136650.7117672,
+    "seen": 1798206610.1712308,
+    "ast_hash": "0db52cb06965fc9033b455abb1d69d53",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a12_1_p9.webp": {
+    "mtime": 1798136650.7117672,
+    "seen": 1798206610.171232,
+    "ast_hash": "3dcbd696ec4b17cbf985216999956c84",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_back.webp": {
+    "mtime": 1798136650.7117672,
+    "seen": 1798206610.1712337,
+    "ast_hash": "3c5e1ea170ca036363c496c4d30fd537",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_front.webp": {
+    "mtime": 1798136650.713272,
+    "seen": 1798206610.171235,
+    "ast_hash": "d0c07644118719dd4c4d3493aab9d35b",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_p0.webp": {
+    "mtime": 1798136650.713272,
+    "seen": 1798206610.1712365,
+    "ast_hash": "67210e84a881f4b54a36e802c9917bf3",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_p1.webp": {
+    "mtime": 1798136650.7142758,
+    "seen": 1798206610.171238,
+    "ast_hash": "1fd3707c60c2490d14783135e06f3ea0",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_p2.webp": {
+    "mtime": 1798136650.7142758,
+    "seen": 1798206610.1712394,
+    "ast_hash": "b1a3c71bb6250d43579b4baa678401e1",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_p3.webp": {
+    "mtime": 1798136650.7142758,
+    "seen": 1798206610.1712413,
+    "ast_hash": "37fb77f837fdf2ebe7af422432542045",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_p4.webp": {
+    "mtime": 1798136650.7142758,
+    "seen": 1798206610.1712425,
+    "ast_hash": "3779b8b0ba4655578d5a016ee0d80e2e",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_1_p5.webp": {
+    "mtime": 1798136650.7159457,
+    "seen": 1798206610.1712444,
+    "ast_hash": "e880adec5cc8441911618717879ba0a2",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_back.webp": {
+    "mtime": 1798136650.7159457,
+    "seen": 1798206610.1712453,
+    "ast_hash": "7316df19101178324e06fbba77d4643e",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_front.webp": {
+    "mtime": 1798136650.7168195,
+    "seen": 1798206610.1712503,
+    "ast_hash": "7c6a149e0480ad044174c06b5f38f2aa",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_p0.webp": {
+    "mtime": 1798136650.7168195,
+    "seen": 1798206610.171252,
+    "ast_hash": "aa02d4bf2e0c859397d7c2f1b2cab4c3",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_p1.webp": {
+    "mtime": 1798136650.7178264,
+    "seen": 1798206610.1712532,
+    "ast_hash": "e351f8115183b83d242f9e5a726f8de9",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_p2.webp": {
+    "mtime": 1798136650.7178264,
+    "seen": 1798206610.1712546,
+    "ast_hash": "97443e1f6600aa4c7b4ffd91a827401e",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_p3.webp": {
+    "mtime": 1798136650.7188246,
+    "seen": 1798206610.1712558,
+    "ast_hash": "77aaa2002f830216599da10ead5cc8f1",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_p4.webp": {
+    "mtime": 1798136650.7188246,
+    "seen": 1798206610.1712573,
+    "ast_hash": "7cdee92639cd20568d1efa36daa78a74",
+    "semantic_hash": ""
+  },
+  "static/cabinet/a6_2_p5.webp": {
+    "mtime": 1798136650.719827,
+    "seen": 1798206610.1712587,
+    "ast_hash": "76f857743057cbfe502a7b8f49a7853e",
+    "semantic_hash": ""
+  },
+  "static/cabinet/acc0.webp": {
+    "mtime": 1798136650.719827,
+    "seen": 1798206610.1712606,
+    "ast_hash": "02615d6d9509c2979b49228056f63f85",
+    "semantic_hash": ""
+  },
+  "static/cabinet/acc1.webp": {
+    "mtime": 1798136650.720824,
+    "seen": 1798206610.171262,
+    "ast_hash": "b4eab1f2ffe1fceabdee0015501878e8",
+    "semantic_hash": ""
+  },
+  "static/cabinet/acc2.webp": {
+    "mtime": 1798136650.720824,
+    "seen": 1798206610.1712635,
+    "ast_hash": "47e3f2116c4d07f87f43898232be6a41",
+    "semantic_hash": ""
+  },
+  "static/cabinet/base.webp": {
+    "mtime": 1798136650.7218246,
+    "seen": 1798206610.171265,
+    "ast_hash": "ae7bdb940b1c612988a6d767c8e70dae",
+    "semantic_hash": ""
+  },
+  "static/cabinet/caplip.webp": {
+    "mtime": 1798136650.7223315,
+    "seen": 1798206610.171266,
+    "ast_hash": "0e95d8aeb4213342fdf4fc7019898149",
+    "semantic_hash": ""
+  },
+  "static/cabinet/captop.webp": {
+    "mtime": 1798136650.722834,
+    "seen": 1798206610.1712675,
+    "ast_hash": "f3fd7b3484050b6fe98a42156391126b",
+    "semantic_hash": ""
+  },
+  "static/cabinet/env0.webp": {
+    "mtime": 1798136650.722834,
+    "seen": 1798206610.1712692,
+    "ast_hash": "ecac1ea5c0eb89c37f3ec3c4dc1f9c70",
+    "semantic_hash": ""
+  },
+  "static/cabinet/env1.webp": {
+    "mtime": 1798136650.722834,
+    "seen": 1798206610.1712704,
+    "ast_hash": "faee0ae03ac570127745fe32fef227e3",
+    "semantic_hash": ""
+  },
+  "static/cabinet/env2.webp": {
+    "mtime": 1798136650.724347,
+    "seen": 1798206610.1712716,
+    "ast_hash": "55e9240fa934ff144eeefd0a25a6679f",
+    "semantic_hash": ""
+  },
+  "static/cabinet/envopen0.webp": {
+    "mtime": 1798136650.724347,
+    "seen": 1798206610.171273,
+    "ast_hash": "fb5d6de61fae9ede47c6b7e8612c100b",
+    "semantic_hash": ""
+  },
+  "static/cabinet/envopen1.webp": {
+    "mtime": 1798136650.7253518,
+    "seen": 1798206610.1712742,
+    "ast_hash": "2cfc2767eb387de1c982e84eff67e96f",
+    "semantic_hash": ""
+  },
+  "static/cabinet/envopen2.webp": {
+    "mtime": 1798136650.7263541,
+    "seen": 1798206610.1712759,
+    "ast_hash": "ba283a2e3be739057a88d194fc9ebe41",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_brick_51.webp": {
+    "mtime": 1798136650.727353,
+    "seen": 1798206610.171277,
+    "ast_hash": "31cac1c99318c4f402295c471229df31",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_kraft_21.webp": {
+    "mtime": 1798136650.727353,
+    "seen": 1798206610.1712785,
+    "ast_hash": "4841a980b7e14c566b3e4f29ad86f59c",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_kraft_22.webp": {
+    "mtime": 1798136650.728353,
+    "seen": 1798206610.17128,
+    "ast_hash": "e74c3246ef87c273a013052013fdc0d8",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_manila_11.webp": {
+    "mtime": 1798136650.728353,
+    "seen": 1798206610.1712816,
+    "ast_hash": "0a06c50045e051a5d61003690257c6be",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_manila_12.webp": {
+    "mtime": 1798136650.7294247,
+    "seen": 1798206610.1712832,
+    "ast_hash": "a1e6f4742b237cfbb5260db7b0cf1a73",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_manila_13.webp": {
+    "mtime": 1798136650.7294247,
+    "seen": 1798206610.171285,
+    "ast_hash": "a683afe693b6f539100454d36053878b",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_sage_31.webp": {
+    "mtime": 1798136650.7304256,
+    "seen": 1798206610.1712863,
+    "ast_hash": "e750b588b28db144a02f5597124d8678",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_sage_32.webp": {
+    "mtime": 1798136650.7304256,
+    "seen": 1798206610.1712878,
+    "ast_hash": "d388c592fe03b2341bc2b9a2d1454121",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_slate_41.webp": {
+    "mtime": 1798136650.7314231,
+    "seen": 1798206610.1712894,
+    "ast_hash": "ee1782cd81e3a25cfcb7307ff7e6beb2",
+    "semantic_hash": ""
+  },
+  "static/cabinet/f_slate_42.webp": {
+    "mtime": 1798136650.7314231,
+    "seen": 1798206610.1712909,
+    "ast_hash": "bb415551eb9e3939c69b995d71046dd5",
+    "semantic_hash": ""
+  },
+  "static/cabinet/fore.webp": {
+    "mtime": 1798136650.7263541,
+    "seen": 1798206610.171292,
+    "ast_hash": "d228ad4a27c32c19195cd2d173660528",
+    "semantic_hash": ""
+  },
+  "static/cabinet/inner.webp": {
+    "mtime": 1798136650.732426,
+    "seen": 1798206610.1712937,
+    "ast_hash": "01fbf591e2db5c31ad7cc9fe11e2f8a1",
+    "semantic_hash": ""
+  },
+  "static/cabinet/k_press0.webp": {
+    "mtime": 1798136650.7334266,
+    "seen": 1798206610.171295,
+    "ast_hash": "a0ce57c2ff560b68de3ae7a8302d845a",
+    "semantic_hash": ""
+  },
+  "static/cabinet/k_press1.webp": {
+    "mtime": 1798136650.7334266,
+    "seen": 1798206610.1712966,
+    "ast_hash": "dc6bdb2e92886544aa4efcb266c2b5e6",
+    "semantic_hash": ""
+  },
+  "static/cabinet/k_press2.webp": {
+    "mtime": 1798136650.7344244,
+    "seen": 1798206610.1712978,
+    "ast_hash": "ee2f98f38b2d668894c33d26de6a6e25",
+    "semantic_hash": ""
+  },
+  "static/cabinet/k_press3.webp": {
+    "mtime": 1798136650.7344244,
+    "seen": 1798206610.171299,
+    "ast_hash": "f4420f9c84670ef112da12fd36f468cd",
+    "semantic_hash": ""
+  },
+  "static/cabinet/open_brick.webp": {
+    "mtime": 1798136650.7360013,
+    "seen": 1798206610.1713006,
+    "ast_hash": "a9fd2a9de8621fb7507a3acb11b6ca51",
+    "semantic_hash": ""
+  },
+  "static/cabinet/open_kraft.webp": {
+    "mtime": 1798136650.7360013,
+    "seen": 1798206610.1713018,
+    "ast_hash": "a42c13e8b37eebf3035109bfd9128144",
+    "semantic_hash": ""
+  },
+  "static/cabinet/open_manila.webp": {
+    "mtime": 1798136650.737006,
+    "seen": 1798206610.1713035,
+    "ast_hash": "a6c1883dd01a64eb9ed83ddc92f41011",
+    "semantic_hash": ""
+  },
+  "static/cabinet/open_sage.webp": {
+    "mtime": 1798136650.737006,
+    "seen": 1798206610.1713047,
+    "ast_hash": "9e7c2d1c1918aee07261c93a115ce3fd",
+    "semantic_hash": ""
+  },
+  "static/cabinet/open_slate.webp": {
+    "mtime": 1798136650.737006,
+    "seen": 1798206610.171306,
+    "ast_hash": "7176f14fd23bdabe0ca3821afb35d895",
+    "semantic_hash": ""
+  },
+  "static/cabinet/outer.webp": {
+    "mtime": 1798136650.738007,
+    "seen": 1798206610.1713076,
+    "ast_hash": "10e5cf29696d2c5fc36e85d3b3ab2505",
+    "semantic_hash": ""
+  },
+  "static/cabinet/paper.webp": {
+    "mtime": 1798136650.738007,
+    "seen": 1798206610.171309,
+    "ast_hash": "d6026a62687293d78569aef2bba7bf8d",
+    "semantic_hash": ""
+  },
+  "static/cabinet/section0.webp": {
+    "mtime": 1798136650.738007,
+    "seen": 1798206610.1713104,
+    "ast_hash": "a0772f976794d2da98d390b9937b3fdb",
+    "semantic_hash": ""
+  },
+  "static/cabinet/section1.webp": {
+    "mtime": 1798136650.739388,
+    "seen": 1798206610.1713116,
+    "ast_hash": "6b92eb7a9fa7bf351019ffada11c441e",
+    "semantic_hash": ""
+  },
+  "static/cabinet/section2.webp": {
+    "mtime": 1798136650.740387,
+    "seen": 1798206610.1713128,
+    "ast_hash": "d8aad8b15bcff47c55aabe02c5b215a9",
+    "semantic_hash": ""
+  },
+  "static/cabinet/tab.webp": {
+    "mtime": 1798136650.741386,
+    "seen": 1798206610.1713142,
+    "ast_hash": "f976cbb85be5e1dee097c33fc99832be",
+    "semantic_hash": ""
+  },
+  "static/cabinet/tab_typed.webp": {
+    "mtime": 1798136650.741386,
+    "seen": 1798206610.1713154,
+    "ast_hash": "ab6855eb35862e2bbf1b4a53a9354916",
     "semantic_hash": ""
   }
 }
