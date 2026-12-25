@@ -32,6 +32,3 @@ context/graphify-out/*
 
 # orchestrator work files
 .soclaas/
-
-# media files
-static/cabinet

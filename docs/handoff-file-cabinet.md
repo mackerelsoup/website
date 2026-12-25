@@ -13,7 +13,7 @@ Written 2026-12-25. Branch `feat/file-cabinet`. Committed on the branch, not mer
 | 3c. Select mode and its bar | Same as 3b |
 | 4. "Done when" list on real data, remove test route, docs | **Next** |
 
-New: `src/lib/cabinet/`, `src/lib/server/cabinet-*.ts`, `src/params/cabinet.ts`, `src/routes/cloud/[root=cabinet]/`, `src/routes/cloud/files/+layout.svelte`, `src/routes/cloud/cabinet-test/`, `static/cabinet/` (images and fonts, git-ignored, so only on this machine), this file. Changed: `src/routes/cloud/files/+page.server.ts` (the `move` action), `src/lib/webdav.ts` (`moveItem` errors carry `status`), `context/modules/storage-webdav.md`.
+New: `src/lib/cabinet/`, `src/lib/server/cabinet-*.ts`, `src/params/cabinet.ts`, `src/routes/cloud/[root=cabinet]/`, `src/routes/cloud/files/+layout.svelte`, `src/routes/cloud/cabinet-test/`, `static/cabinet/` (images and fonts), this file. Changed: `src/routes/cloud/files/+page.server.ts` (the `move` action), `src/lib/webdav.ts` (`moveItem` errors carry `status`), `context/modules/storage-webdav.md`.
 
 ## Run it
 
