@@ -16,7 +16,7 @@
 
 - The approve path input is prefilled `/<requestedName>` and editable; the admin-supplied path is what gets provisioned.
 - Deny and revoke confirm with browser `confirm()`; a single `pending` flag disables all buttons during a submit.
-- `grant` requires a login, so it cannot create General Grants (how they are seeded is unclear).
+- `grant` requires a login. The `view` every identity has on the Protected Roots is built into the code, not a row this dashboard manages.
 
 ## Gotchas
 

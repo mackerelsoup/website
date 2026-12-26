@@ -101,7 +101,8 @@ function withZip64End(zip: ReadableStream<Uint8Array>, entryCount: number) {
 /**
  * Turn selected paths (all from one directory, untrusted) into a download, or a refusal naming the
  * selected items responsible. Every entry, including directory contents, must pass `canView`,
- * because General Grants do not cascade. Nothing is read from storage until `stream` is consumed.
+ * because Grants and the built-in Protected Root view do not cascade. Nothing is read from
+ * storage until `stream` is consumed.
  */
 export async function prepareDownload(
 	paths: string[],
