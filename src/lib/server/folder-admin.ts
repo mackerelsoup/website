@@ -5,7 +5,7 @@ import { folder, folderPermission, folderRequest } from '$lib/server/db/schema';
 import { createDirectory } from '$lib/webdav';
 import { validateFolderPath } from '$lib/server/path-utils';
 import { assertFolderProvisionAllowed } from '$lib/server/protected-roots';
-import { grantAccess, isAdmin } from '$lib/server/permissions';
+import { grantAccess } from '$lib/server/permissions';
 
 const WEBDAV_USERNAME = 'homelab';
 
@@ -63,13 +63,13 @@ export async function denyFolderRequest(id: number): Promise<void> {
  * What the Folder Request UI should show for this identity on the top-level listing:
  * 'pending' — they already asked and it's unresolved; 'eligible' — they may ask; null — neither.
  * "Has a Personal Folder" is detected as "holds any edit Grant of their own": a Personal Folder
- * is exactly the Folder its identity holds `edit` on, and General Grants are view-only by
- * definition, so an edit row with their login is the only thing that can represent one.
+ * is exactly the Folder its identity holds `edit` on, so an edit row with their login is the
+ * only thing that can represent one.
  */
 export async function folderRequestState(
 	login: string | undefined | null
 ): Promise<'pending' | 'eligible' | null> {
-	if (!login || isAdmin(login)) return null; // admins already have edit everywhere
+	if (!login) return null;
 
 	const pending = await db.query.folderRequest.findFirst({
 		where: and(eq(folderRequest.tailscaleLogin, login), eq(folderRequest.status, 'pending'))

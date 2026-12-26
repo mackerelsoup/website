@@ -6,17 +6,12 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 
 | Item | Detail | Paths |
 |---|---|---|
-| Hardcoded fallback identity | With no `Tailscale-User-Login` header the hook assigns a fixed identity (no dev guard), so header-less requests act as that user and `!login` guards never fire. Decided 2026-12-05: dev-only; not done yet. ADR 0001 warns about this exposure. | [hooks.server.ts](../src/hooks.server.ts) |
-| Init body unvalidated | `size`, `totalChunks` trusted. `transferId` and `filename` are validated. | [init](../src/routes/cloud/files/upload/init/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts) |
-| Transfer hijack/collision | Keyed only by `transferId`. Init now answers 409 for a different dest/filename; chunk endpoint still does not check the caller initialized it (it does require `edit` on the stored dest). Two concurrent first inits of one id can both pass, the later record winning and sharing the chunk dir. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
-| Rename within a granted root | Renaming the Folder a Grant sits on needs `edit` on it only, not on its parent, so the new name lands outside the Grant (which keeps the old path). | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | `returnPath` unvalidated | Only used in the redirect back to the listing, which checks access again. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
-| Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; no `cancel` hook (listener leak); event log unbounded. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
 | `complete` event semantics | Fires only when `fileIndex === totalFiles - 1`. The client now sends every file as its own upload of one, so this cannot misfire from our page. | [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
 | `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. Uploads overwrite silently. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
 | Disk endpoint | CORS `*`; access check not confirmed from notes. | [+server.ts](../src/routes/cloud/api/disk-space/+server.ts) |
 | WebDAV URL logged | Logged on every `/cloud` load; sensitivity not inspected. | [+page.server.ts](../src/routes/cloud/+page.server.ts) |
-| Duplicate General Grants | Unique `(folder_id, tailscale_login)` does not stop duplicates with NULL login. | [schema.ts](../src/lib/server/db/schema.ts) |
+| Legacy NULL-login permission rows | The unique `(folder_id, tailscale_login)` index does not stop duplicates with NULL login; resolution ignores NULL-login rows entirely since issue #22 (no delete path for them except `revokeAccess`). | [schema.ts](../src/lib/server/db/schema.ts) |
 | `access` is free text | No check constraint; unknown values rank 0. | [schema.ts](../src/lib/server/db/schema.ts), [permissions.ts](../src/lib/server/permissions.ts) |
 | Admin ids | `idOf` uses `Number()` without NaN check; `denyFolderRequest` silently no-ops. | [+page.server.ts](../src/routes/cloud/admin/+page.server.ts), [folder-admin.ts](../src/lib/server/folder-admin.ts) |
 | Orphan directory | Race after `createDirectory` in approve can leave an orphan WebDAV dir (noted in docblock). | [folder-admin.ts](../src/lib/server/folder-admin.ts) |
@@ -34,6 +29,14 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | `..` in a path could pass the Grant prefix match | `isSafePath` in `getAccessLevel` |
 | webdav library turned `\\` and its placeholders into separators after the checks | `hasRawSeparator` rejects them, including a placeholder completed across a `/` |
 
+## Resolved (upload progress stream, issue #23, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| Unauthenticated SSE: any caller with an `uploadId` read the session, and sessions were created for any id | The session binds the login that first created it (stream or init); another login gets 403 on both ([upload-state.ts](../src/lib/server/upload-state.ts), [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts)) |
+| No `cancel` hook: a disconnecting client leaked its emitter listener | `cancel` removes the listener ([upload-progress.ts](../src/lib/server/upload-progress.ts)) |
+| Unbounded event log: every `saving` event kept forever | Only the latest `saving` per filename plus terminal events are kept |
+
 ## Resolved (file browser actions, issue #29, 2026-12-06)
 
 | Was | Now |
@@ -41,10 +44,21 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Uncaught WebDAV errors: rename, delete, deleteMany, createFolder gave 500s | All four catch storage errors and report inline (`fail(502)` messages; createFolder via the modal's server error) |
 | `deleteMany` used `Promise.all`, so one failure left partial deletes unreported | `deleteManyItems` (`Promise.allSettled`) keeps the successful deletes and reports the failed basenames in a red inline notice |
 
+## Resolved (registered Folder renames, issue #28, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| Renaming a registered Folder moved the directory on disk while its Grants kept pointing at the old path — the owner lost access and the Folder escaped its Grants | The `rename` action refuses any path with a `folder` row (`validateRenameAllowed`), with a visible message; files and unregistered subdirectories inside a Folder still rename, and an admin re-provisions if a Folder really must be renamed |
+
+## Resolved (upload init validation and transfer ownership, issue #24, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| Init trusted `size`, `totalChunks`, `fileIndex`, `totalFiles` | 400 unless all four are non-negative integers, `fileIndex < totalFiles`, and `totalChunks == totalChunks(size)` (empty file → 1 chunk); `isValidUploadInit` in [upload-constants.ts](../src/lib/upload-constants.ts) |
+| Transfers keyed only by `transferId`; chunk endpoint did not check the caller; two concurrent first inits could both win and share the chunk dir | Transfers record the owner login: foreign init → 409, foreign chunk PUT → 403. The client hashes the login into `transferId`, and `createChunkTransfer` claims the map slot before its first await, so one record (and one chunk dir) wins |
+
 ## Admin and grants
 
-- `ADMIN_LOGINS`: decided 2026-12-05 to remove it and `isAdmin()` (see [decisions.md](decisions.md)); not done yet. CONTEXT.md's "Admin" definition must change with it. ([permissions.ts](../src/lib/server/permissions.ts), [CONTEXT.md](../CONTEXT.md))
-- General Grants cannot be created through the dashboard (`login` required), yet CONTEXT.md says `/` and `/cloud` carry them. Seeding procedure undocumented. ([+page.server.ts](../src/routes/cloud/admin/+page.server.ts))
 - `folder.label` is read and written by nothing. ([schema.ts](../src/lib/server/db/schema.ts))
 
 ## Dead code and unused exports

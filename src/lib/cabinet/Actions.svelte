@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { tick } from 'svelte';
 	import { uploads } from '../../routes/cloud/files/upload.svelte';
 	import { count, type Files, type Item } from './files.svelte';
@@ -71,7 +72,7 @@
 	function picked(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		if (!input.files?.length) return;
-		uploads.start(uploadTo, [...input.files]);
+		uploads.start(uploadTo, [...input.files], page.data.login);
 		input.value = '';
 	}
 

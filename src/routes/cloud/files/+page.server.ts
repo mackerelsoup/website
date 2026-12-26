@@ -3,14 +3,21 @@ import type { PageServerLoad, Actions } from './$types';
 import { moveItem, deleteItem, exists, createDirectory } from '$lib/webdav';
 import { redirect, fail } from '@sveltejs/kit';
 import { getAccessLevel, loadGrants, resolveAccessLevel } from '$lib/server/permissions';
-import { isSafePath, isValidItemName, validateFolderName } from '$lib/server/path-utils';
+import {
+	isSafePath,
+	isValidItemName,
+	normalizePath,
+	validateFolderName
+} from '$lib/server/path-utils';
+import { validateRenameAllowed } from '$lib/server/rename-guard';
 import { canModify } from '$lib/server/protected-roots';
 import { canMoveInto, folderHref } from '$lib/cabinet/model';
 import { diskUse, openFolder, requireAccess } from '$lib/server/cabinet-access';
 import { folderRequestState } from '$lib/server/folder-admin';
 import { deleteManyItems } from '$lib/server/bulk-delete';
 import { db } from '$lib/server/db';
-import { folderRequest } from '$lib/server/db/schema';
+import { folder, folderRequest } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 
 const WEBDAV_USERNAME: string = 'homelab';
 
@@ -29,6 +36,10 @@ async function requireModify(login: string | undefined | null, path: string) {
 function backToPath(returnPath: string): never {
 	throw redirect(303, `/cloud/files?path=${encodeURIComponent(returnPath)}`);
 }
+
+/** True if `path` has a row in `folder`, i.e. it is a registered, grantable Folder. */
+const isRegisteredFolder = async (path: string) =>
+	!!(await db.query.folder.findFirst({ where: eq(folder.path, normalizePath(path)) }));
 
 export const actions: Actions = {
 	/** Record a pending Folder Request. Provisioning happens on approval, not here. */
@@ -66,6 +77,11 @@ export const actions: Actions = {
 
 		await requireModify(locals.tailscaleIdentity?.login, path);
 		if (!isValidItemName(newName)) return fail(400, { message: 'Invalid name' });
+
+		// a registered Folder must not move: its Grants point at this exact path, so the
+		// directory would move on disk and escape them — an admin re-provisions instead
+		const guard = await validateRenameAllowed(path, isRegisteredFolder);
+		if (!guard.ok) return fail(400, { message: guard.message });
 
 		const dir = path.substring(0, path.lastIndexOf('/'));
 		const newPath = `${dir}/${newName}`;
@@ -164,13 +180,15 @@ export const actions: Actions = {
 		}
 		// grants go by path, so moving a folder would lift a view-only grant somewhere inside it
 		const holdsViewOnly = (path: string) =>
-			grants.some(
-				(g) => !g.general && g.access !== 'edit' && g.folderPath.startsWith(`${path}/`)
-			);
+			grants.some((g) => g.access !== 'edit' && g.folderPath.startsWith(`${path}/`));
 		if (
 			paths.some((p) => !canModify(resolveAccessLevel(grants, login, p), p) || holdsViewOnly(p))
 		) {
 			return fail(403, { message: 'You cannot move one or more of these items' });
+		}
+		// for the same reason as in rename
+		if ((await Promise.all(paths.map(isRegisteredFolder))).some(Boolean)) {
+			return fail(400, { message: 'A registered Folder cannot be moved. Ask an admin.' });
 		}
 
 		const taken: string[] = [];

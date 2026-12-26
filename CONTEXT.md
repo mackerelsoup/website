@@ -9,7 +9,7 @@ The `{ login, name }` pair extracted from the `Tailscale-User-Login` / `Tailscal
 _Avoid_: User, account
 
 **Admin**:
-A Tailscale Identity whose `login` is in the hardcoded allowlist. Has edit access to every folder, bypassing grants entirely.
+Whoever holds the `/cloud/admin` dashboard's HTTP Basic credentials (`ADMIN_USERNAME` / `ADMIN_PASSWORD`, [ADR 0002](docs/adr/0002-admin-dashboard-basic-auth.md)). There is no admin notion inside the file browser: capabilities there come from Grants only.
 _Avoid_: Owner, superuser
 
 **Folder**:
@@ -18,17 +18,13 @@ _Avoid_: Directory (that's the raw WebDAV concept; Folder is the permission-boun
 
 **Grant**:
 A row giving one Tailscale Identity a specific access level on a specific Folder. Cascades to descendant folders (a grant on `/family` also covers `/family/photos`).
-_Avoid_: Permission, share
-
-**General Grant**:
-A view-only Grant not tied to any specific Tailscale Identity — visible to any identified Tailscale user. Unlike a personal Grant, it applies only to the exact folder it's on and does not cascade to subfolders.
-_Avoid_: Public grant, open folder
+_Avoid_: Permission, share, general grant
 
 **Access Level**:
 `view` or `edit`, ranked `edit` > `view`. When more than one Grant covers the same folder at the same specificity, the higher-ranked one wins; when Grants differ in specificity, the more specific folder path wins regardless of rank.
 
 **Protected Root**:
-`/` and `/cloud` — Folders that can never receive an edit Grant or be auto-provisioned onto directly. Both carry a General Grant so any Tailscale Identity can view the top-level listing, but editing or granting at this level is admin-only.
+`/` and `/cloud` — Folders that can never receive an edit Grant or be auto-provisioned onto directly. Every logged-in Tailscale Identity has a built-in `view` right on them, granted in code rather than by a Grant row, so the top-level listings and the Folder Request button are reachable without any Grant; it does not extend below them, and editing or granting at this level is admin-only.
 _Avoid_: Root folder
 
 **Personal Folder**:

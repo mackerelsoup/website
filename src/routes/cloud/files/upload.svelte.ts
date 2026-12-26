@@ -57,10 +57,13 @@ export class UploadManager {
 	private wake: (() => void) | null = null;
 	private running = false;
 	private saved = 0;
+	private login = '';
 
-	start(dest: string, files: File[]) {
+	/** `login` is whoever uploads, so that two people never share an upload on the server. */
+	start(dest: string, files: File[], login: string) {
 		if (this.left) return;
 		this.dest = dest;
+		this.login = login;
 		this.files = files.map((file) => ({
 			name: file.webkitRelativePath || file.name,
 			sent: 0,
@@ -160,7 +163,8 @@ export class UploadManager {
 			}
 		};
 		try {
-			const transferId = await computeTransferId(dest, name, file.size, file.lastModified);
+			const { size, lastModified } = file;
+			const transferId = await computeTransferId(this.login, dest, name, size, lastModified);
 			const total = totalChunks(file.size);
 			// tells which chunks the server already has, for example from before a stop
 			const init = await fetch('/cloud/files/upload/init', {
