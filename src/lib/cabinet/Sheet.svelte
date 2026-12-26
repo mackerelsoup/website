@@ -69,7 +69,7 @@
 		})
 	);
 
-	const date = (e: Entry) => formatModified(e.lastmod).replace(' 0', ' ');
+	const date = (e: Entry) => formatModified(e.lastmod);
 	const split = (entries: Entry[]) => ({
 		envelopes: entries.filter((e) => e.type === 'directory'),
 		papers: entries.filter((e) => e.type === 'file')

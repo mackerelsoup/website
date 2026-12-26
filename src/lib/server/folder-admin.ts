@@ -1,11 +1,11 @@
 import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { folder, folderRequest } from '$lib/server/db/schema';
+import { folder, folderPermission, folderRequest } from '$lib/server/db/schema';
 import { createDirectory } from '$lib/webdav';
 import { validateFolderPath } from '$lib/server/path-utils';
 import { assertFolderProvisionAllowed } from '$lib/server/protected-roots';
-import { grantAccess } from '$lib/server/permissions';
+import { grantAccess, isAdmin } from '$lib/server/permissions';
 
 const WEBDAV_USERNAME = 'homelab';
 
@@ -57,4 +57,27 @@ export async function denyFolderRequest(id: number): Promise<void> {
 		.update(folderRequest)
 		.set({ status: 'denied' })
 		.where(and(eq(folderRequest.id, id), eq(folderRequest.status, 'pending')));
+}
+
+/**
+ * What the Folder Request UI should show for this identity on the top-level listing:
+ * 'pending' — they already asked and it's unresolved; 'eligible' — they may ask; null — neither.
+ * "Has a Personal Folder" is detected as "holds any edit Grant of their own": a Personal Folder
+ * is exactly the Folder its identity holds `edit` on, and General Grants are view-only by
+ * definition, so an edit row with their login is the only thing that can represent one.
+ */
+export async function folderRequestState(
+	login: string | undefined | null
+): Promise<'pending' | 'eligible' | null> {
+	if (!login || isAdmin(login)) return null; // admins already have edit everywhere
+
+	const pending = await db.query.folderRequest.findFirst({
+		where: and(eq(folderRequest.tailscaleLogin, login), eq(folderRequest.status, 'pending'))
+	});
+	if (pending) return 'pending';
+
+	const ownEditGrant = await db.query.folderPermission.findFirst({
+		where: and(eq(folderPermission.tailscaleLogin, login), eq(folderPermission.access, 'edit'))
+	});
+	return ownEditGrant ? null : 'eligible';
 }

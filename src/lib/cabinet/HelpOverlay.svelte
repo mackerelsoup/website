@@ -2,22 +2,22 @@
 	let { canEdit, onclose }: { canEdit: boolean; onclose: () => void } = $props();
 
 	const keys: [string, string, boolean][] = [
-		['j / k, ↑ / ↓', 'move highlight up / down', false],
-		['l, Enter', 'open folder or file', false],
-		['h, Backspace', 'go to parent', false],
-		['/', 'filter the list', false],
-		['y', 'copy link to file', false],
-		['s', 'download selection or highlighted item', false],
-		['space', 'toggle select (enters SELECT mode)', false],
-		['shift+j / k', 'extend selection', false],
+		['j / k, ↑ / ↓', 'move up / down', false],
+		['shift + j / k, ↑ / ↓', 'extend the selection', false],
+		['l, o, Enter', 'open', false],
+		['h, Backspace', 'up one folder', false],
+		['/', 'search', false],
+		['space', 'tick', false],
 		['a', 'select all', false],
-		['u / shift+u', 'upload files / folder', true],
+		['s', 'download', false],
+		['y', 'copy link to file', false],
+		['u / shift + u', 'upload files / folder', true],
 		['p', 'pause / resume upload', true],
 		['n', 'new folder', true],
-		['r', 'rename', true],
-		['d', 'delete (asks to confirm)', true],
-		['esc', 'leave current mode', false],
-		['?', 'toggle this help', false]
+		['r, F2', 'rename', true],
+		['d, Delete', 'delete (asks first)', true],
+		['esc', 'step back', false],
+		['?', 'this help', false]
 	];
 	let closeBtn: HTMLButtonElement | undefined = $state();
 	$effect(() => closeBtn?.focus());
@@ -34,7 +34,7 @@
 		onclick={(e) => e.stopPropagation()}
 	>
 		<div class="head">
-			<strong>keys</strong><button
+			<strong>Keys</strong><button
 				bind:this={closeBtn}
 				type="button"
 				onclick={onclose}
@@ -61,9 +61,9 @@
 		padding: 16px;
 	}
 	.dialog {
-		background: var(--m-panel);
-		border: 1px solid var(--m-line);
-		border-radius: 6px;
+		background: #241f1b;
+		border: 1px solid #3a342b;
+		border-radius: 12px;
 		padding: 14px 18px;
 		max-width: 460px;
 		width: 100%;
@@ -73,12 +73,12 @@
 	.head {
 		display: flex;
 		justify-content: space-between;
-		color: var(--m-text-strong);
+		color: #f3eee3;
 		margin-bottom: 8px;
 		button {
 			background: none;
 			border: 0;
-			color: var(--m-muted);
+			color: #b3ab9c;
 			font: inherit;
 			cursor: pointer;
 		}
@@ -86,14 +86,14 @@
 	dl {
 		margin: 0;
 		display: grid;
-		grid-template-columns: 130px 1fr;
-		row-gap: 2px;
+		grid-template-columns: 160px 1fr;
+		row-gap: 5px;
 	}
 	dt {
-		color: var(--m-accent);
+		color: #d9b877;
 	}
 	dd {
 		margin: 0;
-		color: var(--m-muted);
+		color: #b3ab9c;
 	}
 </style>

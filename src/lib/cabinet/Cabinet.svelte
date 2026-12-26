@@ -1,18 +1,16 @@
 <script lang="ts">
-	import './cabinet.scss';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
-	import Sidebar from './Sidebar.svelte';
 	import Drawer from './Drawer.svelte';
 	import Accordion from './Accordion.svelte';
 	import Sheet from './Sheet.svelte';
-	import Actions, { type Change, type Item } from './Actions.svelte';
+	import Panel, { type Crumb } from './Panel.svelte';
+	import { itemOf as entryItem, type Change, type Files, type Item } from './files.svelte';
 	import {
-		addPicks,
-		buildCabinet,
 		cabinetHref,
-		moveTargets,
+		follow,
 		UNFILED,
+		type Bay,
 		type CabinetIndex,
 		type Contents,
 		type Entry,
@@ -20,19 +18,30 @@
 	} from './model';
 
 	let {
+		files,
 		index,
-		base,
+		cabinet,
+		open,
 		path,
 		loose,
 		drawer,
 		contents,
+		entries,
+		failed,
 		canEdit,
-		demo = false,
-		usage = ''
+		narrow,
+		space,
+		title,
+		crumbs,
+		onlist,
+		onswitch
 	}: {
+		files: Files;
 		index: CabinetIndex;
-		/** URL of the cabinet, without a trailing slash. */
-		base: string;
+		/** The index, split into drawers. */
+		cabinet: { bays: Bay[]; folders: Folder[] };
+		/** The folder that is out of its drawer. */
+		open: Folder | null;
 		/** Decoded path below the cabinet root: drawer label, folder, pocket, envelopes. */
 		path: string[];
 		/** The URL points at the loose files of `path`. */
@@ -40,10 +49,17 @@
 		/** `?drawer=`: which of several drawers sharing a label, or `unfiled`. */
 		drawer: string | null;
 		contents: Contents | Promise<Contents>;
+		/** The same for the panel, null until they are in. */
+		entries: Entry[] | null;
+		failed: boolean;
 		canEdit: boolean;
-		/** Sample data: actions only say so. */
-		demo?: boolean;
-		usage?: string;
+		/** Only the panel fits. */
+		narrow: boolean;
+		space: { used: number; free: number; total: number } | null;
+		title: string;
+		crumbs: Crumb[];
+		onlist: () => void;
+		onswitch: () => void;
 	} = $props();
 
 	const PITCH = 207; // from one drawer to the next
@@ -51,20 +67,13 @@
 	const HEIGHT = 845;
 	const SPARE = 4; // closed drawers that carry the cabinet past the window
 
-	const cabinet = $derived(buildCabinet(index));
+	/** URL of the cabinet, without a trailing slash. */
+	const base = $derived(cabinetHref('/cloud', [index.name]));
 	const bays = $derived(cabinet.bays);
 	const folders = $derived(cabinet.folders);
 	const total = $derived(bays.length + SPARE);
 
 	// --- where the URL points ---
-	const openKey = $derived(
-		path.length >= 2
-			? cabinetHref('', path.slice(0, 2))
-			: loose
-				? cabinetHref('', path, true)
-				: null
-	);
-	const open = $derived(openKey ? (folders.find((f) => f.key === openKey) ?? null) : null);
 	const trail = $derived(open ? path.slice(2) : []);
 	const loosePocket = $derived(!!open?.pockets && loose && !trail.length);
 	const isAccordion = $derived(!!open?.pockets && !trail.length && !loosePocket);
@@ -90,19 +99,17 @@
 	// --- what is out on screen ---
 	let active = $state(untrack(locate));
 	let previous = $state(-1); // still sliding shut, so it keeps its contents
-	let selected = $state<string | null>(untrack(() => openKey));
+	let selected = $state<string | null>(untrack(() => open?.key ?? null));
 	let hovered = $state<string | null>(null);
-	let filter = $state('');
 	let ready = $state(false); // the first drawer waits for the page to settle
 	let vw = $state(1156);
 	let vh = $state(900);
-	let sidebar: Sidebar;
-	let main: HTMLElement;
+	let panel: Panel;
+	let main = $state<HTMLElement>();
 	let dialog = $state<HTMLElement>();
-	let actions: Actions;
 	let filed = $state<string | null>(null); // a new folder on its way into the drawer
 
-	const query = $derived(filter.trim().toLowerCase());
+	const query = $derived(open ? '' : files.query.trim().toLowerCase());
 	const byBay = $derived(Map.groupBy(folders, (f) => f.bay));
 
 	const scale = $derived(Math.max(0.34, Math.min(2.4, vw / WIDTH, vh / HEIGHT)));
@@ -135,96 +142,43 @@
 		return f ? abs(f.path) : drawerDir;
 	});
 
-	// Ticks stay while moving between drawers and folders, until select mode ends.
-	let selecting = $state(false);
-	let picked = $state.raw<Item[]>([]);
-	const view = $derived(open ? here : `drawer ${bays[active]?.group}`);
-	const pickedPaths = $derived(new Set(picked.map((i) => i.path)));
-	const isPicked = (f: Folder) => !f.loose && pickedPaths.has(abs(f.path));
-	const itemOf = (f: Folder): Item => ({ path: abs(f.path), directory: true });
+	const selecting = $derived(files.selecting);
+	const itemOf = (f: Folder): Item => ({
+		path: abs(f.path),
+		directory: true,
+		edit: canEdit,
+		lastmod: f.modified
+	});
+	const isPicked = (f: Folder) => !f.loose && files.paths.has(abs(f.path));
 	const drawerItem = (d: number): Item | null =>
-		bays[d] && !bays[d].unfiled ? { path: abs([bays[d].label]), directory: true } : null;
-	const isDrawerPicked = (d: number) => pickedPaths.has(drawerItem(d)?.path ?? '');
-
-	function toggle(item: Item) {
-		picked = pickedPaths.has(item.path)
-			? picked.filter((i) => i.path !== item.path)
-			: addPicks(picked, [item]);
-	}
+		bays[d] && !bays[d].unfiled
+			? { path: abs([bays[d].label]), directory: true, edit: canEdit }
+			: null;
+	const isDrawerPicked = (d: number) => files.paths.has(drawerItem(d)?.path ?? '');
 	function pickDrawer(d: number) {
 		const item = drawerItem(d);
-		if (item) toggle(item);
+		if (item) files.toggle(item);
 	}
-	function stopSelecting() {
-		selecting = false;
-		picked = [];
-	}
-	async function pickAll() {
-		const from = view;
-		let all: Item[];
-		if (!open) {
-			const group = bays[active]?.group;
-			all = folders.filter((f) => f.group === group && !f.loose).map(itemOf);
-		} else if (isAccordion) {
-			all = open.folders.map((n) => ({ path: abs([...path, n]), directory: true }));
-		} else {
-			const { entries } = await contents;
-			all = (entries ?? []).map((e) => ({ path: e.filename, directory: e.type === 'directory' }));
-		}
-		if (from !== view) return;
-		const paths = new Set(all.map((i) => i.path));
-		picked = all.every((i) => pickedPaths.has(i.path))
-			? picked.filter((i) => !paths.has(i.path))
-			: addPicks(picked, all);
-	}
-
-	async function move(items: Item[]) {
-		// envelopes beside the item, and every folder above it, may be deeper than the index
-		const { entries } = await Promise.resolve(contents).catch(() => ({ entries: undefined }));
-		const nearby = [
-			...path.map((_, i) => abs(path.slice(0, i + 1))),
-			...(entries ?? []).filter((e) => e.type === 'directory').map((e) => e.filename)
-		];
-		actions.move(
-			items,
-			moveTargets(
-				index,
-				items.map((i) => i.path),
-				nearby
-			)
-		);
-	}
-
-	const TOOLS = {
-		rename: (f: Folder) => actions.rename(itemOf(f)),
-		move: (f: Folder) => move([itemOf(f)]),
-		download: (f: Folder) => actions.download([abs(f.path)]),
-		delete: (f: Folder) => actions.remove([itemOf(f)])
-	};
 
 	/** Load what an action changed, and follow the open folder if it was the one that changed. */
-	async function changed({ created, renamed, moved, deleted }: Change) {
-		if (!created) stopSelecting(); // a new folder is often made to move the ticked items into
+	export async function changed(c: Change) {
+		const { created, renamed } = c;
+		if (!created) files.stopSelecting(); // a new folder is often made to move the ticked items into
 		const current = abs(path);
-		const holds = (p: string) => `${current}/`.startsWith(`${p}/`);
-		const pairs =
-			moved?.from.map((from) => [from, moved.to + from.slice(from.lastIndexOf('/'))]) ??
-			(renamed ? [renamed] : []);
-		const pair = pairs.find(([from]) => holds(from));
-		const gone = deleted?.find(holds);
+		const next = follow(c, current);
 
 		clearTimeout(settle);
 		const stay = { replaceState: true, keepFocus: true, noScroll: true, invalidateAll: true };
-		if (pair) {
-			const to = below(pair[1] + current.slice(pair[0].length));
-			// a drawer moved into another one becomes a folder there; show the drawer it went to
-			await goto(open ? cabinetHref(base, to, loose) : cabinetHref(base, to.slice(0, 1)), stay);
-		} else if (gone) {
-			const parent = below(gone).slice(0, -1);
-			if (parent.length > 1) await goto(cabinetHref(base, parent), stay);
-			else if (parent.length) await goto((own = drawerHref(active)), stay);
-			else await goto(base, stay); // the drawer itself is gone
-		} else await invalidateAll();
+		if (next === current) await invalidateAll();
+		else {
+			const to = below(next);
+			const gone = !!c.deleted;
+			if (to.length > 1) await goto(cabinetHref(base, to, loose && !gone), stay);
+			else if (!to.length) await goto(base, stay);
+			// a folder moved out to become a drawer, or the drawer the deleted folder was in
+			else if (gone && path.length > 1) await goto((own = drawerHref(active)), stay);
+			else await goto(cabinetHref(base, to, loose && !gone && !!open), stay);
+		}
 		await tick();
 
 		const landed = created ?? renamed?.[1];
@@ -239,11 +193,10 @@
 		if (f && (created || !open || open === f)) {
 			selected = f.key;
 			if (created) filed = f.key;
-			filter = '';
 			if (open && open !== f && created) close();
 			setActive(f.bay);
 			await tick();
-			setTimeout(() => sidebar.reveal(f.key), 30);
+			setTimeout(() => panel.reveal(f.key), 30);
 		} else if (at.length === 1 && (created || !open)) {
 			goDrawer(bays.findIndex((b) => !b.unfiled && b.label === at[0]));
 		} else if (selected && !folders.some((x) => x.key === selected)) selected = null;
@@ -267,41 +220,14 @@
 		});
 	});
 
-	// --- files in the list ---
-	// Listings that came in as folders were opened, so the list can show the files too.
-	let seen = $state.raw(new Map<string, Entry[]>());
-	const loaded = $derived(index); // the prop alone also signals on navigations that keep the index
-	$effect(() => {
-		void loaded; // something changed: only the folder on screen is loaded again
-		untrack(() => (seen = new Map([...seen].filter(([at]) => open && at === abs(path)))));
-	});
-	$effect(() => {
-		if (!open) return;
-		const at = abs(path);
-		let left = false;
-		Promise.resolve(contents).then(
-			async ({ entries }) => {
-				if (left || !entries) return;
-				const first = !seen.has(at);
-				seen = new Map(seen).set(at, entries);
-				await tick();
-				if (first && selected && !left) sidebar.reveal(selected);
-			},
-			() => {} // the folder itself says so
-		);
-		return () => (left = true);
-	});
-
 	// --- URL ---
 	// Set before a navigation whose result is already on screen, so its arrival changes nothing.
 	let own = '';
 	let settle: ReturnType<typeof setTimeout> | undefined;
 	let opening: ReturnType<typeof setTimeout> | undefined; // a folder waiting for its drawer
-	let coming = $state<string | null>(null); // key of the folder that is on its way open
 	function cancelOpening() {
 		clearTimeout(opening);
 		opening = undefined;
-		coming = null;
 	}
 
 	function drawerHref(d: number): string {
@@ -311,10 +237,10 @@
 		return cabinetHref(base, [bay.label]) + (bay.part > 1 ? `?drawer=${bay.part}` : '');
 	}
 
-	function visit(href: string, replaceState = false) {
+	async function visit(href: string, replaceState = false) {
 		clearTimeout(settle);
 		cancelOpening();
-		return goto(href, { replaceState, keepFocus: true, noScroll: true });
+		if (!(await files.go(href, { replaceState })) && own === href) own = '';
 	}
 
 	/** Move to a drawer. The URL follows once the scrolling has stopped, without adding history. */
@@ -337,23 +263,17 @@
 		if (!open && folders.find((f) => f.key === selected)?.bay !== active) selected = null;
 	}
 
-	/** In `parent`; unless a folder is open, its drawer and a new drawer are offered as well. */
-	const newFolder = (parent: string) =>
-		actions.create(open ? [parent] : [...new Set([parent, drawerDir, index.path])]);
-
 	function openFolder(f: Folder) {
 		selected = f.key;
 		hovered = null;
-		sidebar.hold();
-		const arrived = visit(base + f.key);
-		coming = f.key;
-		arrived.finally(() => coming === f.key && (coming = null));
+		panel.hold();
+		visit(base + f.key);
 	}
 
 	function openInside(f: Folder, name: string | null) {
 		selected = f.key;
 		hovered = null;
-		sidebar.hold();
+		panel.hold();
 		visit(name === null ? cabinetHref(base, f.path, true) : cabinetHref(base, [...f.path, name]));
 	}
 
@@ -385,9 +305,9 @@
 				setActive(d);
 				clearTimeout(settle);
 				dropSelected();
-				sidebar.showDrawer(d);
+				panel.showDrawer(d);
 			}
-			if (selected) setTimeout(() => selected && sidebar.reveal(selected), 30);
+			if (selected) setTimeout(() => selected && panel.reveal(selected), 30);
 		});
 	});
 
@@ -405,10 +325,18 @@
 		});
 	});
 
+	/** Going back to the cabinet, or to a drawer, only puts the folder away. */
+	const trailUp = $derived(
+		crumbs.map((c, i): Crumb => {
+			if (!open || i > 1) return c;
+			return i ? { ...c, go: () => goDrawer(open.bay) } : { ...c, go: close };
+		})
+	);
+
 	const focusFolder = () =>
 		selected &&
 		main
-			.querySelector<HTMLElement>(`[data-key="${CSS.escape(selected)}"]`)
+			?.querySelector<HTMLElement>(`[data-key="${CSS.escape(selected)}"]`)
 			?.focus({ preventScroll: true });
 
 	// --- moving around ---
@@ -416,38 +344,25 @@
 		const to = Math.max(0, Math.min(total - 1, d));
 		setActive(to);
 		if (open) close();
-		if (!keepList) sidebar.showDrawer(Math.min(bays.length - 1, to));
+		if (!keepList) panel.showDrawer(Math.min(bays.length - 1, to));
 	}
 
 	function pick(f: Folder) {
-		sidebar.hold();
+		panel.hold();
 		if (selecting) {
 			// loose files have no folder of their own to tick
 			if (f.loose) return openFolder(f);
-			toggle(itemOf(f));
-			if (!open) setActive(f.bay);
-			return;
+			files.toggle(itemOf(f));
+			return setActive(f.bay);
 		}
-		if (open?.key === f.key) {
-			// a second click on its row closes it again
-			selected = null;
-			return close();
-		}
-		if (f.bay === active) openFolder(f);
-		else {
-			selected = f.key;
-			if (open) goDrawer(f.bay, true);
-			else {
-				setActive(f.bay);
-				if (drawerHref(active) !== here) visit((own = drawerHref(active)), true);
-			}
-			// let the drawer roll out first
-			const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-			opening = setTimeout(() => openFolder(f), still ? 0 : 850);
-			coming = f.key;
-		}
-		// after the row has started to unfold
-		setTimeout(() => sidebar.reveal(f.key), 30);
+		if (f.bay === active || narrow) return openFolder(f);
+		selected = f.key;
+		setActive(f.bay);
+		if (drawerHref(active) !== here) visit((own = drawerHref(active)), true);
+		// let the drawer roll out first
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		opening = setTimeout(() => openFolder(f), still ? 0 : 850);
+		setTimeout(() => panel.reveal(f.key), 30);
 	}
 
 	/** Arrow keys flick through the drawer one folder at a time. */
@@ -460,7 +375,7 @@
 		selected = f.key;
 		setActive(f.bay);
 		await tick();
-		sidebar.reveal(f.key);
+		panel.reveal(f.key);
 		focusFolder();
 	}
 
@@ -473,13 +388,15 @@
 		PageUp: -10
 	};
 	function onkeydown(e: KeyboardEvent) {
-		if (e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
 		const t = e.target as HTMLElement;
-		if (t.closest('input, textarea, dialog')) return;
+		if (t.closest('dialog')) return;
 		if (e.key === 'Escape') {
-			if (selecting) stopSelecting();
-			else if (open) back();
-		} else if (!open && STEPS[e.key] && (t === document.body || main.contains(t))) {
+			if (!files.escape() && open) back();
+			return;
+		}
+		if (t.closest('input, textarea') || files.sheet) return;
+		if (!open && STEPS[e.key] && (t === document.body || main?.contains(t))) {
 			e.preventDefault();
 			flick(STEPS[e.key]);
 		}
@@ -511,15 +428,14 @@
 			const first = folders.find((f) => f.name.toLowerCase().includes(q));
 			if (!first) return;
 			setActive(first.bay);
-			if (open) close();
 		});
 	});
 
 	onMount(() => {
 		const t = setTimeout(() => {
 			ready = true;
-			if (selected) sidebar.reveal(selected, true);
-			else if (active) sidebar.showDrawer(active, true);
+			if (selected) panel.reveal(selected, true);
+			else if (active) panel.showDrawer(active, true);
 		}, 300);
 		return () => {
 			clearTimeout(t);
@@ -531,55 +447,48 @@
 
 <svelte:window {onkeydown} />
 
-<div class="cabinet">
-	<Sidebar
-		bind:this={sidebar}
-		bind:filter
-		name={index.name}
-		path={index.path}
-		{bays}
-		{folders}
-		{active}
-		{selected}
-		{hovered}
-		{canEdit}
-		{usage}
-		onhover={(key) => (hovered = key)}
-		onpick={pick}
-		onopen={openFolder}
-		onopendir={(f, below) => {
-			selected = f.key;
-			sidebar.hold();
-			visit(cabinetHref(base, [...f.path, ...below], f.loose));
-		}}
-		ondrawer={(d) => {
-			if (!selecting) {
-				selected = null;
-				return goDrawer(d);
-			}
-			pickDrawer(d);
-			if (!open) goDrawer(d, true);
-		}}
-		onscrollto={(d) => {
-			// scrolling through an open folder's files must not change the drawer behind it
-			if (!open && !opening) setActive(d);
-		}}
-		onjump={(f) => (selected = f.key)}
-		opened={open?.key ?? null}
-		{coming}
-		{trail}
-		{seen}
-		{selecting}
-		{isPicked}
-		{isDrawerPicked}
-		target={dir.slice(dir.lastIndexOf('/') + 1)}
-		onselect={() => (selecting ? stopSelecting() : (selecting = true))}
-		onupload={() => actions.upload(dir, false)}
-		onuploadfolder={() => actions.upload(dir, true)}
-		onnewfolder={() => newFolder(dir)}
-		ontool={(tool, f) => TOOLS[tool](f)}
-	/>
+<Panel
+	bind:this={panel}
+	{files}
+	{title}
+	crumbs={trailUp}
+	{entries}
+	{failed}
+	{narrow}
+	{space}
+	addTo={canEdit ? (open ? { to: dir } : { to: dir, drawer: drawerDir, root: index.path }) : null}
+	canList={!narrow}
+	{onlist}
+	onswitch={open ? undefined : onswitch}
+	drawers={open
+		? null
+		: {
+				bays,
+				folders,
+				active,
+				selected,
+				hovered,
+				canEdit,
+				path: index.path,
+				onhover: (key) => (hovered = key),
+				onpick: pick,
+				onopen: openFolder,
+				ondrawer(d) {
+					if (selecting) {
+						pickDrawer(d);
+						return goDrawer(d, true);
+					}
+					selected = null;
+					goDrawer(d);
+				},
+				onscrollto(d) {
+					if (!opening) setActive(d);
+				},
+				onjump: (f) => (selected = f.key)
+			}}
+/>
 
+{#if !narrow}
 	<main
 		aria-label="File cabinet"
 		bind:this={main}
@@ -640,7 +549,7 @@
 						ticked={selecting ? isDrawerPicked(s) : undefined}
 						onhover={(key) => (hovered = key)}
 						onpick={pick}
-						onnewfolder={() => newFolder(drawerDir)}
+						onnewfolder={() => files.startCreate(drawerDir)}
 						isPicked={selecting ? isPicked : undefined}
 						{filed}
 						onfiled={() => (filed = null)}
@@ -665,12 +574,16 @@
 								<Accordion
 									folder={open}
 									picked={selecting
-										? (name) => pickedPaths.has(abs([...open.path, name]))
+										? (name) => files.paths.has(abs([...open.path, name]))
 										: undefined}
 									onopen={(name) => {
 										if (!selecting) openInside(open, name);
 										else if (name !== null)
-											toggle({ path: abs([...open.path, name]), directory: true });
+											files.toggle({
+												path: abs([...open.path, name]),
+												directory: true,
+												edit: canEdit
+											});
 									}}
 									onback={back}
 								/>
@@ -684,12 +597,12 @@
 									{trail}
 									loose={loosePocket}
 									{contents}
-									picked={selecting ? pickedPaths : null}
-									ontoggle={(e) => toggle({ path: e.filename, directory: e.type === 'directory' })}
+									picked={selecting ? files.paths : null}
+									ontoggle={(e) => files.toggle(entryItem(e))}
 									onopen={(name) => visit(cabinetHref(base, [...path, name]))}
 									oncrumb={(n) => visit(cabinetHref(base, path.slice(0, 2 + n)))}
 									onback={back}
-									onretry={() => invalidateAll()}
+									onretry={() => files.reconnect()}
 								/>
 							</div>
 						{/key}
@@ -697,49 +610,10 @@
 				</div>
 			{/if}
 		</div>
-		<Actions bind:this={actions} {demo} onchange={changed}>
-			{#if selecting}
-				<div class="bar" role="toolbar" aria-label="Selection">
-					<span role="status">{picked.length} selected</span>
-					<button type="button" onclick={pickAll}>All</button>
-					<button
-						type="button"
-						disabled={!picked.length}
-						onclick={() => actions.download(picked.map((i) => i.path))}>Download</button
-					>
-					{#if canEdit}
-						<button
-							type="button"
-							disabled={picked.length !== 1}
-							onclick={() => actions.rename(picked[0])}>Rename</button
-						>
-						<button type="button" disabled={!picked.length} onclick={() => move(picked)}
-							>Move</button
-						>
-						<button type="button" disabled={!picked.length} onclick={() => actions.remove(picked)}
-							>Delete</button
-						>
-					{/if}
-					<button type="button" class="end" onclick={stopSelecting}>Cancel</button>
-				</div>
-			{/if}
-		</Actions>
 	</main>
-</div>
+{/if}
 
 <style lang="scss">
-	.cabinet {
-		height: 100vh;
-		min-height: 620px;
-		display: flex;
-		overflow: hidden;
-		background: #0d0b09;
-		color: #ded8cb;
-		font-family: Geist, system-ui, sans-serif;
-		font-size: 13px;
-		line-height: normal;
-		-webkit-font-smoothing: antialiased;
-	}
 	main {
 		position: relative;
 		flex: 999 1 620px;
@@ -806,47 +680,6 @@
 	.outside {
 		position: absolute;
 		inset: 0;
-	}
-	.bar {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		padding: 5px 6px 5px 16px;
-		border: 1px solid #8c7a55;
-		border-radius: 8px;
-		background: #12100e;
-		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-		span {
-			margin-right: 10px;
-			font-variant-numeric: tabular-nums;
-			color: #a8a194;
-		}
-		button {
-			height: 32px;
-			padding: 0 12px;
-			border: 0;
-			border-radius: 6px;
-			background: none;
-			color: #d9b877;
-			font: inherit;
-			font-weight: 500;
-			cursor: pointer;
-			&:hover:not(:disabled) {
-				background: rgba(217, 184, 119, 0.12);
-				color: #f3dcab;
-			}
-			&:focus-visible {
-				outline: 2px solid #d9b877;
-				outline-offset: -2px;
-			}
-			&:disabled {
-				color: #6d6558;
-				cursor: default;
-			}
-		}
-		.end {
-			color: #c9c1b2;
-		}
 	}
 	.papers {
 		position: absolute;

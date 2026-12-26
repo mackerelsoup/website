@@ -1,17 +1,27 @@
 <script lang="ts">
-	import './layout.scss';
-	import Offline from './components/Offline.svelte';
-      import type { PageProps } from './$types';
+	import CloudFiles from '$lib/cabinet/CloudFiles.svelte';
+	import type { PageProps } from './$types';
 
-      let {data}: PageProps = $props();
+	let { data }: PageProps = $props();
 
+	// once there was a list to show, a fault is a message beside it
+	let started = $state(false);
+	$effect(() => {
+		if (!data.contents.error) started = true;
+	});
 </script>
 
-<div class="scanlines">
-	<div class="jpg"></div>
-	<div class="overlay">AV-1</div>
-      {#if !data.isOnline}
-      <Offline />
-      {/if}
+<svelte:head><title>cloud</title></svelte:head>
 
-</div>
+{#if data.contents.error && !started}
+	<!-- loaded only here, because its styles are for the whole page -->
+	{#await import('./components/Scene.svelte') then { default: Scene }}<Scene />{/await}
+{:else}
+	<CloudFiles
+		path={data.path}
+		contents={data.contents}
+		canEdit={data.canEdit}
+		space={data.space}
+		request={data.requestState}
+	/>
+{/if}

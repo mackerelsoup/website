@@ -1,0 +1,358 @@
+/* Controls the explorer and the panel share. Values are the v21 design's. Scoped under .fx, because
+   the cabinet beside the panel uses some of the same short names. Below 760px the panel is the whole
+   page and everything grows to thumb size. */
+
+@mixin touch {
+	@media (max-width: 759px) {
+		@content;
+	}
+}
+
+.fx {
+	button {
+		-webkit-tap-highlight-color: transparent;
+	}
+	button:focus-visible,
+	a:focus-visible {
+		outline: 2px solid #d9b877;
+		outline-offset: -2px;
+	}
+	.cut {
+		display: block;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.scroll {
+		overflow-y: auto;
+		scrollbar-width: none;
+		overflow-anchor: none;
+	}
+
+	.crumbs {
+		display: flex;
+		align-items: center;
+		min-height: 28px;
+		margin-left: -6px;
+		font-size: 13px;
+		color: #5d574d;
+	}
+	.crumb {
+		display: inline-flex;
+		align-items: center;
+		min-width: 0;
+		height: 28px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: #8c867b;
+		font: inherit;
+		text-decoration: none;
+		cursor: pointer;
+		&:hover {
+			color: #f3eee3;
+		}
+		@include touch {
+			height: 44px;
+		}
+		&.up {
+			flex: none;
+			justify-content: center;
+			width: 28px;
+			padding: 0;
+			color: #ded8cb;
+			@include touch {
+				width: 44px;
+				margin-left: -9px;
+			}
+			+ .crumb {
+				padding-left: 2px;
+				@include touch {
+					padding-left: 0;
+					margin-left: -6px;
+				}
+			}
+		}
+	}
+
+	.txt {
+		flex: none;
+		height: 32px;
+		padding: 0 10px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: #b3ab9c;
+		font: inherit;
+		font-weight: 500;
+		cursor: pointer;
+		&:hover:not(:disabled) {
+			color: #fffaf0;
+		}
+		&:disabled {
+			color: #6b655a;
+			cursor: default;
+		}
+		&.gold {
+			color: #d9b877;
+		}
+		@include touch {
+			height: 44px;
+		}
+	}
+	.act,
+	.dots {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: #ded8cb;
+		cursor: pointer;
+		transition:
+			color 120ms,
+			background 120ms;
+		&:hover {
+			color: #f3eee3;
+			background: rgba(243, 238, 227, 0.07);
+		}
+		@include touch {
+			width: 44px;
+			height: 44px;
+		}
+	}
+	.dots {
+		width: 30px;
+		height: 30px;
+		color: #a8a194;
+		@include touch {
+			width: 44px;
+			height: 44px;
+		}
+	}
+	.pill {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 36px;
+		padding: 0 14px 0 11px;
+		border: 0;
+		border-radius: 8px;
+		background: #25211c;
+		color: #f3eee3;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 500;
+		text-decoration: none;
+		cursor: pointer;
+		&:hover {
+			background: #302b25;
+		}
+	}
+	.big {
+		height: 40px;
+		border: 0;
+		border-radius: 8px;
+		background: #332d27;
+		color: #f3eee3;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 600;
+		cursor: pointer;
+		&:hover {
+			background: #3e3730;
+		}
+		&.red {
+			background: #a63f2b;
+			color: #fff;
+			&:hover {
+				background: #b84a34;
+			}
+		}
+		@include touch {
+			height: 50px;
+			font-size: 16px;
+		}
+	}
+	.opt {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		box-sizing: border-box;
+		width: 100%;
+		min-height: 40px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 8px;
+		background: none;
+		color: #f3eee3;
+		font: inherit;
+		font-size: 14px;
+		text-align: left;
+		cursor: pointer;
+		&:hover {
+			background: rgba(243, 238, 227, 0.06);
+		}
+		&.warn {
+			color: #e58a70;
+		}
+		.cut {
+			flex: 1;
+		}
+		.aside {
+			font-size: 12px;
+			color: #8c867b;
+		}
+		@include touch {
+			min-height: 50px;
+			font-size: 16px;
+		}
+	}
+
+	.find {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		border-bottom: 1px solid #322e28;
+		transition: border-color 160ms;
+		&:focus-within {
+			border-color: #8c7a55;
+		}
+		input {
+			flex: 1;
+			min-width: 0;
+			height: 34px;
+			padding: 0;
+			border: 0;
+			outline: none;
+			background: none;
+			color: #f3eee3;
+			font: inherit;
+			&::placeholder {
+				font-size: 13px;
+				color: #8c867b;
+				opacity: 1;
+			}
+			@include touch {
+				height: 44px;
+				font-size: 16px;
+			}
+		}
+		.txt {
+			margin-right: -10px;
+		}
+	}
+
+	.tick {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 18px;
+		height: 18px;
+		border: 1.4px solid #7d766a;
+		border-radius: 50%;
+		color: transparent;
+	}
+	.picked .tick {
+		border-color: #d9b877;
+		background: #d9b877;
+		color: #1a1610;
+	}
+	.under {
+		font-size: 12px;
+		font-weight: 400;
+		line-height: 16px;
+		color: #8c867b;
+		@include touch {
+			font-size: 13px;
+			line-height: 18px;
+		}
+	}
+	.name {
+		box-sizing: border-box;
+		flex: 1;
+		width: 100%;
+		min-width: 0;
+		height: 34px;
+		padding: 0 10px;
+		border: 1px solid #8c7a55;
+		border-radius: 6px;
+		outline: none;
+		background: #0d0b09;
+		color: #fffaf0;
+		font: inherit;
+		font-size: 14px;
+		&[aria-invalid='true'] {
+			border-color: #c9674b;
+		}
+		@include touch {
+			height: 46px;
+			font-size: 16px;
+		}
+	}
+	.problem {
+		color: #e39a83;
+	}
+	.blank {
+		font-size: 14px;
+		line-height: 21px;
+		p {
+			margin: 0 0 10px;
+			color: #b3ab9c;
+		}
+		.txt {
+			margin: 0 12px 0 -10px;
+		}
+	}
+	.ghost {
+		display: flex;
+		align-items: center;
+		height: 30px;
+		margin: 0 24px 0 48px;
+		span {
+			height: 7px;
+			border-radius: 4px;
+			background: #26221d;
+		}
+		@include touch {
+			height: 46px;
+		}
+	}
+	.pop {
+		position: absolute;
+		z-index: 5;
+		border-radius: 12px;
+		background: #241f1b;
+		box-shadow:
+			0 0 0 1px rgba(243, 238, 227, 0.07),
+			0 18px 44px rgba(0, 0, 0, 0.6);
+		animation: cab-rise 160ms ease-out;
+	}
+}
+
+@keyframes cab-rise {
+	from {
+		transform: translateY(24px);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}

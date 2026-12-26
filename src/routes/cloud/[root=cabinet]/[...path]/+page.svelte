@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import Cabinet from '$lib/cabinet/Cabinet.svelte';
-	import { cabinetHref } from '$lib/cabinet/model';
-	import { formatBytes } from '../../files/format';
+	import CloudFiles from '$lib/cabinet/CloudFiles.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, params }: PageProps = $props();
@@ -11,16 +9,14 @@
 <svelte:head><title>{data.index.name}</title></svelte:head>
 
 {#key params.root}
-	<Cabinet
-		index={data.index}
-		base={cabinetHref('/cloud', [params.root])}
-		path={data.path}
-		loose={data.loose}
-		drawer={page.url.searchParams.get('drawer')}
+	<CloudFiles
+		path={[data.index.path, ...data.path].join('/')}
 		contents={data.contents}
 		canEdit={data.canEdit}
-		usage={data.space
-			? `${formatBytes(data.space.used)} of ${formatBytes(data.space.total)} used`
-			: ''}
+		space={data.space}
+		index={data.index}
+		loose={data.loose}
+		listed={data.listed}
+		drawer={page.url.searchParams.get('drawer')}
 	/>
 {/key}

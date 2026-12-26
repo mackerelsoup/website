@@ -1,17 +1,16 @@
 import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
-import { listDirectory, moveItem, deleteItem, exists, createDirectory,  } from '$lib/webdav';
-import { redirect, fail, isActionFailure } from '@sveltejs/kit';
-import { getAccessLevel, loadGrants, resolveAccessLevel, isAdmin } from '$lib/server/permissions';
+import { moveItem, deleteItem, exists, createDirectory } from '$lib/webdav';
+import { redirect, fail } from '@sveltejs/kit';
+import { getAccessLevel, loadGrants, resolveAccessLevel } from '$lib/server/permissions';
 import { isSafePath, isValidItemName, validateFolderName } from '$lib/server/path-utils';
 import { canModify } from '$lib/server/protected-roots';
-import { canMoveInto } from '$lib/cabinet/model';
-import { visibleSiblings } from '$lib/server/siblings';
+import { canMoveInto, folderHref } from '$lib/cabinet/model';
+import { diskUse, openFolder, requireAccess } from '$lib/server/cabinet-access';
+import { folderRequestState } from '$lib/server/folder-admin';
 import { deleteManyItems } from '$lib/server/bulk-delete';
 import { db } from '$lib/server/db';
-import { folderPermission, folderRequest } from '$lib/server/db/schema';
-import { and, eq } from 'drizzle-orm';
-
+import { folderRequest } from '$lib/server/db/schema';
 
 const WEBDAV_USERNAME: string = 'homelab';
 
@@ -30,30 +29,6 @@ async function requireModify(login: string | undefined | null, path: string) {
 function backToPath(returnPath: string): never {
 	throw redirect(303, `/cloud/files?path=${encodeURIComponent(returnPath)}`);
 }
-
-/**
- * What the Folder Request UI should show for this identity on the top-level listing:
- * 'pending' — they already asked and it's unresolved; 'eligible' — they may ask; null — neither.
- * "Has a Personal Folder" is detected as "holds any edit Grant of their own": a Personal Folder
- * is exactly the Folder its identity holds `edit` on, and General Grants are view-only by
- * definition, so an edit row with their login is the only thing that can represent one.
- */
-async function folderRequestState(
-	login: string | undefined | null
-): Promise<'pending' | 'eligible' | null> {
-	if (!login || isAdmin(login)) return null; // admins already have edit everywhere
-
-	const pending = await db.query.folderRequest.findFirst({
-		where: and(eq(folderRequest.tailscaleLogin, login), eq(folderRequest.status, 'pending'))
-	});
-	if (pending) return 'pending';
-
-	const ownEditGrant = await db.query.folderPermission.findFirst({
-		where: and(eq(folderPermission.tailscaleLogin, login), eq(folderPermission.access, 'edit'))
-	});
-	return ownEditGrant ? null : 'eligible';
-}
-
 
 export const actions: Actions = {
 	/** Record a pending Folder Request. Provisioning happens on approval, not here. */
@@ -256,41 +231,16 @@ export const actions: Actions = {
 
 };
 
+/** Folders without a cabinet of their own. Everything else has moved to `/cloud`. */
 export const load: PageServerLoad = async ({ url, locals }) => {
-	const path = url.searchParams.get('path') ?? '/';
-	const login = locals.tailscaleIdentity?.login;
-
-	// one grant load for the page path, the parent pane and every sibling check in it
-	const grants = await loadGrants(login);
-	const accessLevel = resolveAccessLevel(grants, login, path);
-	if (!accessLevel) {
-		denyRedirect(path);
-	}
-
-	// Only the landing listing carries the Folder Request action — asking for a Personal Folder
-	// from three directories deep makes no sense, and it keeps the extra queries off every load.
-	const requestState = path === '/' ? await folderRequestState(login) : null;
-
-	const here = { basename: path.split('/').pop() ?? '', filename: path };
-
-	// Parent pane: sibling Folders, filtered through the same access check as everything else
-	// so folder names the Grants don't cover are never sent to the client.
-	const loadSiblings = async () => {
-		if (path === '/') return [];
-		const parent = path.replace(/\/$/, '').split('/').slice(0, -1).join('/') || '/';
-		try {
-			if (!resolveAccessLevel(grants, login, parent)) return [here];
-			const entries = await listDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, parent);
-			return await visibleSiblings(entries, here, async (p) => !!resolveAccessLevel(grants, login, p));
-		} catch {
-			return [here];
-		}
+	const path = (url.searchParams.get('path') ?? '/cloud').replace(/(?<=.)\/$/, '');
+	const access = await requireAccess(locals, path);
+	const href = folderHref(path);
+	if (!href.startsWith('/cloud/files?')) redirect(302, href);
+	return {
+		path,
+		canEdit: access.level === 'edit',
+		space: diskUse(),
+		contents: await openFolder(path, false, access)
 	};
-
-	try {
-		const contents = await listDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path);
-		return { files: contents, path, accessLevel, requestState, siblings: await loadSiblings() };
-	} catch {
-		return { files: [], path, accessLevel, requestState, siblings: [here], error: true };
-	}
 };
