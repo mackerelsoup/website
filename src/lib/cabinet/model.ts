@@ -87,8 +87,7 @@ export const RESERVED: readonly string[] = [
 	'file',
 	'admin',
 	'api',
-	'no-access',
-	'cabinet-test'
+	'no-access'
 ];
 
 /** URL of the cabinet for a storage path, or null when it is not a cabinet's root folder. */
