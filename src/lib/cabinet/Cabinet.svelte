@@ -8,12 +8,14 @@
 	import Sheet from './Sheet.svelte';
 	import Actions, { type Change, type Item } from './Actions.svelte';
 	import {
+		addPicks,
 		buildCabinet,
 		cabinetHref,
 		moveTargets,
 		UNFILED,
 		type CabinetIndex,
 		type Contents,
+		type Entry,
 		type Folder
 	} from './model';
 
@@ -122,27 +124,36 @@
 	const abs = (p: readonly string[]) => [index.path, ...p].join('/');
 	const below = (storagePath: string) =>
 		storagePath.slice(index.path.length).split('/').filter(Boolean);
-	/** The storage folder on screen: the open folder, or the drawer that is out. */
-	const dir = $derived(
-		abs(open ? path : bays[active] && !bays[active].unfiled ? [bays[active].label] : [])
+	/** The drawer that is out. */
+	const drawerDir = $derived(
+		abs(bays[active] && !bays[active].unfiled ? [bays[active].label] : [])
 	);
+	/** Where uploads and new folders go: the open folder, else the highlighted one, else the drawer. */
+	const dir = $derived.by(() => {
+		if (open) return abs(path);
+		const f = folders.find((x) => x.key === selected && x.bay === active);
+		return f ? abs(f.path) : drawerDir;
+	});
 
-	// Selection covers one view: the open folder, or everything filed under one drawer label.
+	// Ticks stay while moving between drawers and folders, until select mode ends.
 	let selecting = $state(false);
 	let picked = $state.raw<Item[]>([]);
 	const view = $derived(open ? here : `drawer ${bays[active]?.group}`);
 	const pickedPaths = $derived(new Set(picked.map((i) => i.path)));
 	const isPicked = (f: Folder) => !f.loose && pickedPaths.has(abs(f.path));
 	const itemOf = (f: Folder): Item => ({ path: abs(f.path), directory: true });
-	$effect(() => {
-		void view;
-		untrack(() => (picked = []));
-	});
+	const drawerItem = (d: number): Item | null =>
+		bays[d] && !bays[d].unfiled ? { path: abs([bays[d].label]), directory: true } : null;
+	const isDrawerPicked = (d: number) => pickedPaths.has(drawerItem(d)?.path ?? '');
 
 	function toggle(item: Item) {
 		picked = pickedPaths.has(item.path)
 			? picked.filter((i) => i.path !== item.path)
-			: [...picked, item];
+			: addPicks(picked, [item]);
+	}
+	function pickDrawer(d: number) {
+		const item = drawerItem(d);
+		if (item) toggle(item);
 	}
 	function stopSelecting() {
 		selecting = false;
@@ -160,7 +171,11 @@
 			const { entries } = await contents;
 			all = (entries ?? []).map((e) => ({ path: e.filename, directory: e.type === 'directory' }));
 		}
-		if (from === view) picked = all.length === picked.length ? [] : all;
+		if (from !== view) return;
+		const paths = new Set(all.map((i) => i.path));
+		picked = all.every((i) => pickedPaths.has(i.path))
+			? picked.filter((i) => !paths.has(i.path))
+			: addPicks(picked, all);
 	}
 
 	async function move(items: Item[]) {
@@ -189,7 +204,7 @@
 
 	/** Load what an action changed, and follow the open folder if it was the one that changed. */
 	async function changed({ created, renamed, moved, deleted }: Change) {
-		stopSelecting();
+		if (!created) stopSelecting(); // a new folder is often made to move the ticked items into
 		const current = abs(path);
 		const holds = (p: string) => `${current}/`.startsWith(`${p}/`);
 		const pairs =
@@ -201,18 +216,27 @@
 		clearTimeout(settle);
 		const stay = { replaceState: true, keepFocus: true, noScroll: true, invalidateAll: true };
 		if (pair) {
-			await goto(cabinetHref(base, below(pair[1] + current.slice(pair[0].length)), loose), stay);
+			const to = below(pair[1] + current.slice(pair[0].length));
+			// a drawer moved into another one becomes a folder there; show the drawer it went to
+			await goto(open ? cabinetHref(base, to, loose) : cabinetHref(base, to.slice(0, 1)), stay);
 		} else if (gone) {
 			const parent = below(gone).slice(0, -1);
 			if (parent.length > 1) await goto(cabinetHref(base, parent), stay);
-			else await goto((own = drawerHref(active)), stay);
+			else if (parent.length) await goto((own = drawerHref(active)), stay);
+			else await goto(base, stay); // the drawer itself is gone
 		} else await invalidateAll();
 		await tick();
 
 		const landed = created ?? renamed?.[1];
 		const at = landed ? below(landed) : [];
-		const f = at.length === 2 && folders.find((x) => x.key === cabinetHref('', at));
-		if (f) {
+		const key = at.length === 2 ? cabinetHref('', at) : null;
+		if (key && !folders.some((x) => x.key === key)) {
+			// another reload, such as the one after an upload, cut this one short
+			await invalidateAll();
+			await tick();
+		}
+		const f = key && folders.find((x) => x.key === key);
+		if (f && (created || !open || open === f)) {
 			selected = f.key;
 			if (created) filed = f.key;
 			filter = '';
@@ -220,7 +244,7 @@
 			setActive(f.bay);
 			await tick();
 			setTimeout(() => sidebar.reveal(f.key), 30);
-		} else if (created && at.length === 1) {
+		} else if (at.length === 1 && (created || !open)) {
 			goDrawer(bays.findIndex((b) => !b.unfiled && b.label === at[0]));
 		} else if (selected && !folders.some((x) => x.key === selected)) selected = null;
 	}
@@ -243,10 +267,42 @@
 		});
 	});
 
+	// --- files in the list ---
+	// Listings that came in as folders were opened, so the list can show the files too.
+	let seen = $state.raw(new Map<string, Entry[]>());
+	const loaded = $derived(index); // the prop alone also signals on navigations that keep the index
+	$effect(() => {
+		void loaded; // something changed: only the folder on screen is loaded again
+		untrack(() => (seen = new Map([...seen].filter(([at]) => open && at === abs(path)))));
+	});
+	$effect(() => {
+		if (!open) return;
+		const at = abs(path);
+		let left = false;
+		Promise.resolve(contents).then(
+			async ({ entries }) => {
+				if (left || !entries) return;
+				const first = !seen.has(at);
+				seen = new Map(seen).set(at, entries);
+				await tick();
+				if (first && selected && !left) sidebar.reveal(selected);
+			},
+			() => {} // the folder itself says so
+		);
+		return () => (left = true);
+	});
+
 	// --- URL ---
 	// Set before a navigation whose result is already on screen, so its arrival changes nothing.
 	let own = '';
 	let settle: ReturnType<typeof setTimeout> | undefined;
+	let opening: ReturnType<typeof setTimeout> | undefined; // a folder waiting for its drawer
+	let coming = $state<string | null>(null); // key of the folder that is on its way open
+	function cancelOpening() {
+		clearTimeout(opening);
+		opening = undefined;
+		coming = null;
+	}
 
 	function drawerHref(d: number): string {
 		const bay = bays[d];
@@ -257,30 +313,41 @@
 
 	function visit(href: string, replaceState = false) {
 		clearTimeout(settle);
+		cancelOpening();
 		return goto(href, { replaceState, keepFocus: true, noScroll: true });
 	}
 
 	/** Move to a drawer. The URL follows once the scrolling has stopped, without adding history. */
 	function setActive(d: number) {
+		cancelOpening();
 		if (d === active) return;
 		previous = active;
 		active = d;
 		clearTimeout(settle);
 		settle = setTimeout(() => {
+			dropSelected();
 			if (open || !bays[active] || drawerHref(active) === here) return;
 			own = drawerHref(active);
 			visit(own, true);
 		}, 600);
 	}
 
-	/** In the folder on screen; from a drawer, a new drawer is offered as well. */
-	const newFolder = () => actions.create(open || dir === index.path ? [dir] : [dir, index.path]);
+	/** A highlighted folder is where uploads go, so none stays highlighted in a shut drawer. */
+	function dropSelected() {
+		if (!open && folders.find((f) => f.key === selected)?.bay !== active) selected = null;
+	}
+
+	/** In `parent`; unless a folder is open, its drawer and a new drawer are offered as well. */
+	const newFolder = (parent: string) =>
+		actions.create(open ? [parent] : [...new Set([parent, drawerDir, index.path])]);
 
 	function openFolder(f: Folder) {
 		selected = f.key;
 		hovered = null;
 		sidebar.hold();
-		visit(base + f.key);
+		const arrived = visit(base + f.key);
+		coming = f.key;
+		arrived.finally(() => coming === f.key && (coming = null));
 	}
 
 	function openInside(f: Folder, name: string | null) {
@@ -317,6 +384,7 @@
 			if (d !== active) {
 				setActive(d);
 				clearTimeout(settle);
+				dropSelected();
 				sidebar.showDrawer(d);
 			}
 			if (selected) setTimeout(() => selected && sidebar.reveal(selected), 30);
@@ -351,19 +419,33 @@
 		if (!keepList) sidebar.showDrawer(Math.min(bays.length - 1, to));
 	}
 
-	async function pick(f: Folder) {
+	function pick(f: Folder) {
 		sidebar.hold();
-		if (selecting && !open) {
-			const sameView = f.group === bays[active]?.group;
-			if (f.bay !== active) goDrawer(f.bay, true);
-			// changing the view clears the selection, so let that happen first
-			if (!sameView) await tick();
-			if (!f.loose) toggle(itemOf(f));
+		if (selecting) {
+			// loose files have no folder of their own to tick
+			if (f.loose) return openFolder(f);
+			toggle(itemOf(f));
+			if (!open) setActive(f.bay);
 			return;
 		}
-		if (f.key === selected && f.bay === active && !open) return openFolder(f);
-		selected = f.key;
-		goDrawer(f.bay, true);
+		if (open?.key === f.key) {
+			// a second click on its row closes it again
+			selected = null;
+			return close();
+		}
+		if (f.bay === active) openFolder(f);
+		else {
+			selected = f.key;
+			if (open) goDrawer(f.bay, true);
+			else {
+				setActive(f.bay);
+				if (drawerHref(active) !== here) visit((own = drawerHref(active)), true);
+			}
+			// let the drawer roll out first
+			const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+			opening = setTimeout(() => openFolder(f), still ? 0 : 850);
+			coming = f.key;
+		}
 		// after the row has started to unfold
 		setTimeout(() => sidebar.reveal(f.key), 30);
 	}
@@ -442,6 +524,7 @@
 		return () => {
 			clearTimeout(t);
 			clearTimeout(settle);
+			cancelOpening();
 		};
 	});
 </script>
@@ -464,17 +547,36 @@
 		onhover={(key) => (hovered = key)}
 		onpick={pick}
 		onopen={openFolder}
-		onopensub={openInside}
-		ondrawer={(d) => goDrawer(d)}
-		onscrollto={setActive}
+		onopendir={(f, below) => {
+			selected = f.key;
+			sidebar.hold();
+			visit(cabinetHref(base, [...f.path, ...below], f.loose));
+		}}
+		ondrawer={(d) => {
+			if (!selecting) {
+				selected = null;
+				return goDrawer(d);
+			}
+			pickDrawer(d);
+			if (!open) goDrawer(d, true);
+		}}
+		onscrollto={(d) => {
+			// scrolling through an open folder's files must not change the drawer behind it
+			if (!open && !opening) setActive(d);
+		}}
 		onjump={(f) => (selected = f.key)}
+		opened={open?.key ?? null}
+		{coming}
+		{trail}
+		{seen}
 		{selecting}
 		{isPicked}
+		{isDrawerPicked}
 		target={dir.slice(dir.lastIndexOf('/') + 1)}
 		onselect={() => (selecting ? stopSelecting() : (selecting = true))}
 		onupload={() => actions.upload(dir, false)}
 		onuploadfolder={() => actions.upload(dir, true)}
-		onnewfolder={newFolder}
+		onnewfolder={() => newFolder(dir)}
 		ontool={(tool, f) => TOOLS[tool](f)}
 	/>
 
@@ -530,10 +632,15 @@
 						opened={open?.key ?? null}
 						{query}
 						canAdd={canEdit && (s < bays.length || (!bays.length && s === 0))}
-						ondrawer={() => goDrawer(s)}
+						ondrawer={() => {
+							if (selecting && s === active) return pickDrawer(s);
+							selected = null;
+							goDrawer(s);
+						}}
+						ticked={selecting ? isDrawerPicked(s) : undefined}
 						onhover={(key) => (hovered = key)}
 						onpick={pick}
-						onnewfolder={newFolder}
+						onnewfolder={() => newFolder(drawerDir)}
 						isPicked={selecting ? isPicked : undefined}
 						{filed}
 						onfiled={() => (filed = null)}

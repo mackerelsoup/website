@@ -125,6 +125,18 @@ export function moveTargets(
 	);
 }
 
+/**
+ * Tick `items` as well. One that holds, or is inside, something already ticked replaces it, so no
+ * action ever gets a folder and its own contents.
+ */
+export function addPicks<T extends { path: string }>(
+	picked: readonly T[],
+	items: readonly T[]
+): T[] {
+	const holds = (a: T, b: T) => `${b.path}/`.startsWith(`${a.path}/`);
+	return [...picked.filter((p) => !items.some((i) => holds(i, p) || holds(p, i))), ...items];
+}
+
 /** Pockets for a folder: one per subfolder, plus one for loose files if there are any. */
 export function pocketCount(f: { folders: readonly string[]; files: number }): number {
 	return f.folders.length ? f.folders.length + (f.files > 0 ? 1 : 0) : 0;

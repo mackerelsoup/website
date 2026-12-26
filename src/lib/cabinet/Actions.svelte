@@ -265,8 +265,10 @@
 					<label>
 						Where
 						<select bind:value={place}>
-							{#each ask.parents as p, i (p)}
-								<option value={p}>{i ? `${nameOf(p)}, as a new drawer` : nameOf(p)}</option>
+							{#each ask.parents as p (p)}
+								<option value={p}
+									>{p.split('/').length === 3 ? `${nameOf(p)}, as a new drawer` : nameOf(p)}</option
+								>
 							{/each}
 						</select>
 					</label>
@@ -289,10 +291,11 @@
 						: 'This cannot be undone.'}
 				</p>
 				{#if ask.items.length > 1}
+					<!-- with the folder each is in: they can come from several, and share a name -->
 					<p class="soft">
 						{ask.items
 							.slice(0, 5)
-							.map((i) => nameOf(i.path))
+							.map((i) => i.path.split('/').slice(-2).join('/'))
 							.join(', ')}{ask.items.length > 5 ? ` and ${ask.items.length - 5} more` : ''}
 					</p>
 				{/if}

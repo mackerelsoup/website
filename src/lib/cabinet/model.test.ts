@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+	addPicks,
 	binding,
 	canMoveInto,
 	moveTargets,
@@ -163,6 +164,13 @@ test('an item cannot move into itself, below itself or to where it is', () => {
 	expect(canMoveInto('/cloud/zt/a', '/cloud/zt')).toBe(false);
 	expect(canMoveInto('/cloud/zt/a', '/cloud/zt/ab')).toBe(true);
 	expect(canMoveInto('/cloud/zt/a/b', '/cloud/zt')).toBe(true);
+});
+
+test('ticking a folder replaces what is inside it, and the other way round', () => {
+	const at = (...paths: string[]) => paths.map((path) => ({ path }));
+	expect(addPicks(at('/r/A/x', '/r/B/x'), at('/r/A'))).toEqual(at('/r/B/x', '/r/A'));
+	expect(addPicks(at('/r/A', '/r/B'), at('/r/A/x'))).toEqual(at('/r/B', '/r/A/x'));
+	expect(addPicks(at('/r/A'), at('/r/Ab', '/r/A'))).toEqual(at('/r/Ab', '/r/A'));
 });
 
 test('move targets leave out every folder that one of the items rules out', () => {

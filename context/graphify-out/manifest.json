@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "src/routes/cloud/files/+page.server.ts": {
-    "mtime": 1798206174.3253927,
-    "seen": 1798206610.171089,
-    "ast_hash": "73006cd6bde7e2b21856ef20022f38f9",
+    "mtime": 1798216411.638023,
+    "seen": 1798216918.5809567,
+    "ast_hash": "9061d87a1d45ce46f2c34bbb979b5f8a",
     "semantic_hash": ""
   },
   "src/routes/cloud/files/+page.svelte": {
@@ -528,9 +528,9 @@
     "semantic_hash": ""
   },
   "context/modules/storage-webdav.md": {
-    "mtime": 1798206602.1629286,
-    "seen": 1798206610.17117,
-    "ast_hash": "1c72b155a40ea4855f22e44e66bab5fd",
+    "mtime": 1798216915.4478872,
+    "seen": 1798216918.5809991,
+    "ast_hash": "e06255fc581f817ecb3242935f83ed00",
     "semantic_hash": ""
   },
   "context/modules/upload-pipeline.md": {
@@ -552,15 +552,15 @@
     "semantic_hash": ""
   },
   "src/lib/server/download.test.ts": {
-    "mtime": 1796474716.4450908,
-    "seen": 1796474897.2012913,
-    "ast_hash": "d52380fa082ed4ee5f3bf72d5da807c8",
+    "mtime": 1798216852.1373806,
+    "seen": 1798216918.5809214,
+    "ast_hash": "a111c7559ea4ebeecc5edd4d898b7f6c",
     "semantic_hash": ""
   },
   "src/lib/server/download.ts": {
-    "mtime": 1796474716.4460912,
-    "seen": 1796474897.2012928,
-    "ast_hash": "6e017a6ea6f7ea5e3b2679fc24c177ac",
+    "mtime": 1798216414.2123797,
+    "seen": 1798216918.5809224,
+    "ast_hash": "1c81b8a1f800f5136aa95ab1464c250e",
     "semantic_hash": ""
   },
   "src/routes/cloud/files/download/+server.ts": {
@@ -666,21 +666,21 @@
     "semantic_hash": ""
   },
   "src/lib/cabinet/Actions.svelte": {
-    "mtime": 1798206247.2148035,
-    "seen": 1798206610.1709666,
-    "ast_hash": "fa99830cbd956d8e85bc17cf98541667",
+    "mtime": 1798217996.1902735,
+    "seen": 1798218257.1283634,
+    "ast_hash": "9a750494ad53450f621800278723042c",
     "semantic_hash": ""
   },
   "src/lib/cabinet/Cabinet.svelte": {
-    "mtime": 1798206247.3183117,
-    "seen": 1798206610.1709685,
-    "ast_hash": "973fc2f65fbc73c3da2a20a088e1125a",
+    "mtime": 1798219776.98682,
+    "seen": 1798219779.4863048,
+    "ast_hash": "8cd1004bd9ab8a53b3c5ee3efdc2100d",
     "semantic_hash": ""
   },
   "src/lib/cabinet/Drawer.svelte": {
-    "mtime": 1798206230.3369396,
-    "seen": 1798206610.1709707,
-    "ast_hash": "49fbde782f789115266a59c57d4052da",
+    "mtime": 1798218026.7292228,
+    "seen": 1798218257.1283653,
+    "ast_hash": "ddfccd35870c7049ef5c1f8b9aec82fa",
     "semantic_hash": ""
   },
   "src/lib/cabinet/Sheet.svelte": {
@@ -690,9 +690,9 @@
     "semantic_hash": ""
   },
   "src/lib/cabinet/Sidebar.svelte": {
-    "mtime": 1798206247.478358,
-    "seen": 1798206610.170974,
-    "ast_hash": "ab60c2df16560e7a4e0ccdb2b35f1271",
+    "mtime": 1798219618.350993,
+    "seen": 1798219779.4863093,
+    "ast_hash": "8138cab070aba84a21896ecb3a66cc9c",
     "semantic_hash": ""
   },
   "src/lib/cabinet/accordion-geometry.ts": {
@@ -702,15 +702,15 @@
     "semantic_hash": ""
   },
   "src/lib/cabinet/model.test.ts": {
-    "mtime": 1798206247.542145,
-    "seen": 1798206610.1709955,
-    "ast_hash": "5f23bbcd6828f4b887e5d35221ed0eed",
+    "mtime": 1798216411.6313004,
+    "seen": 1798216918.5809062,
+    "ast_hash": "a74e31b48cac634236102a90bb765045",
     "semantic_hash": ""
   },
   "src/lib/cabinet/model.ts": {
-    "mtime": 1798206174.3243945,
-    "seen": 1798206610.1709976,
-    "ast_hash": "f86f09cd79cc85b45e3772ff95037bc4",
+    "mtime": 1798216414.185243,
+    "seen": 1798216918.5809076,
+    "ast_hash": "4858697f99fe9c06650b5c2302c3e001",
     "semantic_hash": ""
   },
   "src/lib/server/cabinet-access.ts": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "docs/handoff-file-cabinet.md": {
-    "mtime": 1798206602.166436,
-    "seen": 1798206610.1711824,
-    "ast_hash": "548d2ae9e15d2de4d872628ad6e4750d",
+    "mtime": 1798219250.703837,
+    "seen": 1798219252.905729,
+    "ast_hash": "617251eb5913fb09d9877d8f67f32ee7",
     "semantic_hash": ""
   },
   "static/cabinet/a12_0_back.webp": {

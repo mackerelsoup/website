@@ -216,3 +216,24 @@ test('a zip with more than 65535 entries lists all of them', async () => {
 	const d = await accepted(['/huge'], drive(huge, { read }), everyone);
 	expect(Object.keys(await unzip(d.stream)).length).toBe(70_001);
 }, 30_000);
+
+test('items from several directories keep the path below the directory they share', async () => {
+	const files = {
+		'/zt/': '',
+		'/zt/A/': '',
+		'/zt/A/x/': '',
+		'/zt/A/x/1.txt': 'a',
+		'/zt/B/': '',
+		'/zt/B/x/': '',
+		'/zt/B/x/1.txt': 'b'
+	};
+	// the file inside /zt/A/x is already part of that folder
+	const d = await accepted(['/zt/A/x', '/zt/B/x', '/zt/A/x/1.txt'], drive(files), everyone);
+	expect(d.name).toBe('zt.zip');
+	expect(await unzip(d.stream)).toEqual({
+		'A/x/': '',
+		'A/x/1.txt': 'a',
+		'B/x/': '',
+		'B/x/1.txt': 'b'
+	});
+});

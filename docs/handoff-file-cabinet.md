@@ -43,9 +43,9 @@ All of them drive Chrome. **The owner uses Firefox**, so ask them to look at any
 - `Cabinet.svelte`: state, URL syncing, keyboard, wheel, camera. `Sidebar`, `Drawer`, `Accordion`, `Sheet` are its parts.
 - `accordion-geometry.ts`: v19's matrices, extracted by script. `cabinet.scss`: artwork, fonts, keyframes.
 
-How the URL works: the path below the cabinet maps to storage. `?loose` marks loose files, which have no path of their own. `?drawer=2` or `?drawer=unfiled` picks a closed drawer the path cannot name. Opening adds history; moving between drawers replaces the URL after 600ms.
+How the URL works: the path below the cabinet maps to storage. `?loose` marks loose files, which have no path of their own. `?drawer=2` or `?drawer=unfiled` picks a closed drawer the path cannot name. One click on a folder pulls out its drawer and then opens it (850ms later if the drawer was shut). Opening adds history; moving between drawers replaces the URL after 600ms.
 
-Deliberate differences from v19: envelopes show the modified date; long lists scroll inside the folder; a second click opens a folder during a search too; an empty root offers "+ New folder"; accordion labels use a flat `matrix()` because perspective text was clipped in the owner's browser.
+Deliberate differences from v19: envelopes show the modified date; long lists scroll inside the folder; one click opens a folder (asked for on 2026-12-26; v19 took two); an empty root offers "+ New folder"; accordion labels use a flat `matrix()` because perspective text was clipped in the owner's browser.
 
 ## Decisions from the owner
 
@@ -54,7 +54,7 @@ Deliberate differences from v19: envelopes show the modified date; long lists sc
 - **Reserved names** in one shared constant used by both routing and links: `files`, `file`, `admin`, `api`, `no-access` (and `cabinet-test` while it exists). Those folders stay in the explorer. Names with spaces, `#`, `?` or `%` must survive the URL and a refresh.
 - **Move:** first ruled out, then asked for on 2026-12-25. In the cabinet only; the explorer has no move button.
 - **After a rename:** update the URL, open the drawer the folder now sorts into, keep it selected. **After a delete:** go to the parent, keep the same drawer open. Keep the existing delete confirmation.
-- **Select mode:** a click toggles instead of lifting or opening. Selection covers the current view only (one drawer label, or one open folder) and clears when that changes. Rename needs exactly one item. Escape leaves select mode before it closes anything. Hide actions the user may not perform. v19's dark controls with brass accents.
+- **Select mode:** a click toggles instead of lifting or opening. Ticks stay while moving between drawers and folders, until an action, Cancel or Escape (changed by the owner on 2026-12-26). Drawers can be ticked too: their heading in the list, or the front of the open drawer. Rename needs exactly one item. Escape leaves select mode before it closes anything. Hide actions the user may not perform. v19's dark controls with brass accents.
 - **Binding** by pocket count, loose-files pocket included: 6 is kraft or green, 12 is oxblood or green.
 - Geist 400 to 600, self-hosted, inside the cabinet only.
 - "Loose files" goes at the end of the last drawer. Below about 900px, show the existing explorer.
@@ -75,14 +75,17 @@ Deliberate differences from v19: envelopes show the modified date; long lists sc
 
 - `Actions.svelte` holds every dialog, the upload pickers and progress, the download form and the messages. It posts to the explorer's actions on `/cloud/files` with `fetch` and `deserialize`. Those answer with a redirect when they work **and** when access is denied (`/cloud/no-access`), so `post()` looks at the location.
 - `Cabinet.svelte` `changed()` reloads after an action and follows the open folder when it was renamed, moved or deleted. A `$effect.pre` keeps the same drawer out when drawers are added or removed.
-- Uploads and new folders go into the open folder, else the drawer that is out. From a drawer, New folder also offers "as a new drawer".
+- Uploads and new folders go into the open folder, else the highlighted folder, else the drawer that is out (`dir`). Clicking a drawer's heading or front, or moving to another drawer, drops the highlight. Unless a folder is open, New folder also offers the drawer and "as a new drawer". The list marks the folder on screen, down to envelopes. It shows files too, from the listings that came in as folders were opened (`seen`); a folder that is only highlighted shows their number. Clicking an open folder in the list closes it: its row closes everything, a folder inside goes up one step. Scrolling the list does not change drawers while a folder is open.
+- `act.mjs` and `cross.mjs` leave alone what is already in `/cloud/zt/test`; the owner keeps things there.
 - Move offers the folders the index knows (three levels), plus the ones above and beside the item (`moveTargets`, tested).
+- Ticking a folder replaces ticks inside it, and the other way round (`addPicks`, tested). While selecting, a row ticks and its Open button opens. A new folder made while selecting keeps the ticks.
+- `node .cabinet-dev/sel.mjs [port]` checks ticking across drawers, and renaming or deleting a whole drawer with faked replies (no writes). `cross.mjs [port]` moves, downloads and deletes files ticked in two folders, inside `/cloud/zt/test`.
 - The test route passes `demo`, which turns every action off: **its sample paths look like real ones.** Remove `demo` with the test route.
-- **The local dev server uses the real storage from `.env`.** The owner allowed test writes only inside `/cloud/zt/test`. `node .cabinet-dev/act.mjs [port]` runs every action through the page there; it blocks writes elsewhere, needs the folder empty and leaves it empty. `clash.mjs` checks move conflicts.
+- **The local dev server uses the real storage from `.env`.** The owner allowed test writes only inside `/cloud/zt/test`. `node .cabinet-dev/act.mjs [port]` runs every action through the page there; it blocks writes elsewhere and removes only what it made. `clash.mjs` checks move conflicts.
 
 ## Known gaps
 
-- A whole drawer cannot be renamed, moved or deleted from the cabinet; use the explorer.
+- Renaming and deleting a whole drawer (through select mode) was only tested with faked replies, and moving one not at all: test writes are limited to `/cloud/zt/test`.
 - Uploading a file whose name is taken replaces it without asking, as in the explorer.
 - Edit buttons follow the access of the folder in the URL. On `/cloud/<root>` that is the root, even though the first drawer is out; the server still refuses what is not allowed.
 - The production build passes, but the built server has not been run.

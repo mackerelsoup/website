@@ -19,6 +19,7 @@
 		onpick,
 		onnewfolder,
 		isPicked,
+		ticked: drawerTicked,
 		filed,
 		onfiled
 	}: {
@@ -42,6 +43,8 @@
 		onnewfolder: () => void;
 		/** Given while selecting: which folders are ticked. */
 		isPicked?: (f: Folder) => boolean;
+		/** Given while selecting: whether the drawer itself is ticked. */
+		ticked?: boolean;
 		/** Key of a folder that was just created, which drops into place. */
 		filed: string | null;
 		onfiled: () => void;
@@ -107,10 +110,7 @@
 								class="folder"
 								data-key={f.key}
 								title={f.name.length > 14 ? f.name : undefined}
-								aria-label="Folder {f.name}, modified {formatModified(f.modified)}{isSel &&
-								!isPicked
-									? '. Press again to open'
-									: ''}"
+								aria-label="Folder {f.name}, modified {formatModified(f.modified)}"
 								aria-pressed={isPicked ? ticked : isSel}
 								tabindex={isSel || (!holdsSelected && j === 0) ? 0 : -1}
 								onmouseenter={() => onhover(f.key)}
@@ -127,13 +127,14 @@
 			<button
 				type="button"
 				class="dfront"
-				aria-label="Open drawer {number}, {bay
+				aria-pressed={on && bay && !bay.unfiled ? drawerTicked : undefined}
+				aria-label="{on && drawerTicked !== undefined ? 'Select' : 'Open'} drawer {number}, {bay
 					? [bay.label, part].filter(Boolean).join(' ')
 					: 'empty'}"
 				onclick={ondrawer}
 			></button>
 			<div class="label">
-				{bay?.label ?? ''}{#if part}<span>, {part}</span>{/if}
+				{(drawerTicked ? '✓ ' : '') + (bay?.label ?? '')}{#if part}<span>, {part}</span>{/if}
 			</div>
 		</div>
 	</div>

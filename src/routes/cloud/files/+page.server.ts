@@ -175,6 +175,12 @@ export const actions: Actions = {
 		if (!paths.every((p) => canMoveInto(p, dest))) {
 			return fail(400, { message: 'An item cannot be moved into itself or where it already is' });
 		}
+		// the moves run at the same time, so storage might let one replace the other
+		const names = paths.map((p) => p.slice(p.lastIndexOf('/') + 1));
+		const twice = names.find((n, i) => names.indexOf(n) !== i);
+		if (twice) {
+			return fail(400, { message: `More than one item is called “${twice}”. Move them separately.` });
+		}
 
 		// like deleteMany: refuse the whole batch before moving any of it
 		const grants = await loadGrants(login);

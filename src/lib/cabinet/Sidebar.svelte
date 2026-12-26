@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatModified } from '../../routes/cloud/files/format';
-	import type { Bay, Folder } from './model';
+	import type { Bay, Entry, Folder } from './model';
 
 	let {
 		name,
@@ -16,15 +16,20 @@
 		onhover,
 		onpick,
 		onopen,
-		onopensub,
+		onopendir,
 		ondrawer,
 		onscrollto,
 		onjump,
 		onupload,
 		onuploadfolder,
 		onnewfolder,
+		opened,
+		coming,
+		trail,
+		seen,
 		selecting,
 		isPicked,
+		isDrawerPicked,
 		target,
 		onselect,
 		ontool
@@ -43,7 +48,8 @@
 		onhover: (key: string | null) => void;
 		onpick: (f: Folder) => void;
 		onopen: (f: Folder) => void;
-		onopensub: (f: Folder, sub: string) => void;
+		/** A folder below `f` was clicked; an empty path is `f` itself. */
+		onopendir: (f: Folder, below: string[]) => void;
 		/** A drawer heading was clicked. */
 		ondrawer: (d: number) => void;
 		/** The list was scrolled to a drawer. */
@@ -53,8 +59,16 @@
 		onupload: () => void;
 		onuploadfolder: () => void;
 		onnewfolder: () => void;
+		/** Key of the open folder, and the folders below it that lead to the one on screen. */
+		opened: string | null;
+		/** Key of a folder that was clicked and is about to open. */
+		coming: string | null;
+		trail: string[];
+		/** What is known to be in each folder opened so far, by storage path. */
+		seen: Map<string, Entry[]>;
 		selecting: boolean;
 		isPicked: (f: Folder) => boolean;
+		isDrawerPicked: (d: number) => boolean;
 		/** Name of the folder that uploads and new folders go into. */
 		target: string;
 		onselect: () => void;
@@ -126,11 +140,23 @@
 		const row = rowOf(key);
 		if (!row) return;
 		hold(900);
-		if (
-			row.offsetTop < list.scrollTop + 60 ||
-			row.offsetTop > list.scrollTop + list.clientHeight - 130
-		)
-			list.scrollTo({ top: lineTo(row.offsetTop), behavior: now ? 'auto' : 'smooth' });
+		// deep in a long list, the folder on screen matters more than the row it is under
+		const mark = row.querySelector<HTMLElement>('[aria-current]');
+		if (mark) {
+			const at = row.offsetTop + mark.offsetTop;
+			if (at < list.scrollTop + 60 || at > list.scrollTop + list.clientHeight - 130)
+				list.scrollTo({ top: at - list.clientHeight / 3, behavior: now ? 'auto' : 'smooth' });
+			return;
+		}
+		// where the row ends once it has unfolded, with room for the button that closing brings back
+		const end = row.offsetTop + 66 + (row.querySelector('.more > div')?.scrollHeight ?? 0);
+		if (row.offsetTop >= list.scrollTop + 60 && end <= list.scrollTop + list.clientHeight) return;
+		// all of it in view, or as much as fits below the drawer's heading
+		const top = Math.max(
+			lineTo(row.offsetTop),
+			Math.min(end - list.clientHeight, row.offsetTop - 60)
+		);
+		list.scrollTo({ top, behavior: now ? 'auto' : 'smooth' });
 	}
 
 	export function showDrawer(d: number, now = false) {
@@ -171,6 +197,51 @@
 		onjump(f);
 	}
 </script>
+
+{#snippet inside(f: Folder, below: string[])}
+	{@const depth = below.length}
+	{@const entries = seen.get([path, ...f.path, ...below].join('/'))}
+	{@const pad = `${depth * 12}px`}
+	{@const dirs = depth
+		? (entries ?? []).filter((e) => e.type === 'directory').map((e) => e.basename)
+		: f.folders}
+	{#each dirs as name (name)}
+		{@const to = [...below, name]}
+		{@const out = f.key === opened && to.every((n, i) => trail[i] === n)}
+		{@const now = out && trail.length === to.length}
+		<button
+			type="button"
+			class="sub dir clip"
+			class:out
+			class:now
+			aria-current={now ? 'true' : undefined}
+			aria-expanded={out}
+			style:padding-left={pad}
+			title={name}
+			onclick={(e) => {
+				if (e.detail < 2) onopendir(f, out ? below : to);
+			}}>{name}</button
+		>
+		{#if out}{@render inside(f, to)}{/if}
+	{/each}
+	{#each (entries ?? []).filter((e) => e.type === 'file') as file (file.filename)}
+		<a
+			class="sub file clip"
+			href="/cloud/file?path={encodeURIComponent(file.filename)}"
+			target="_blank"
+			rel="noopener"
+			data-sveltekit-preload-data="off"
+			style:padding-left={pad}
+			title={file.basename}>{file.basename}</a
+		>
+	{/each}
+	{#if !entries && !depth && f.files}
+		<!-- highlighted but not opened yet, so only their number is known -->
+		<button type="button" class="sub file" onclick={() => onopen(f)}
+			>{f.files} {f.files === 1 ? 'file' : 'files'}</button
+		>
+	{/if}
+{/snippet}
 
 <aside aria-label="Folders">
 	<div class="top">
@@ -249,23 +320,27 @@
 	<div class="lists">
 		<div class="list" bind:this={list} {onscroll}>
 			{#each groups as g (g.d)}
+				{@const chosen = selecting && isDrawerPicked(g.d)}
 				<div class="group">
 					<button
 						type="button"
 						class="head"
-						class:lit={g.lit}
+						class:lit={g.lit || chosen}
+						aria-pressed={selecting && !bays[g.d].unfiled ? chosen : undefined}
 						data-d={g.d}
 						aria-label="Drawer {g.name}, {g.total} folders"
 						title={g.name}
 						onclick={() => ondrawer(g.d)}
 					>
-						<span class="clip">{g.name}</span><span class="count">{g.count}</span>
+						<span class="clip">{chosen ? '✓ ' : ''}{g.name}</span><span class="count"
+							>{g.count}</span
+						>
 					</button>
 					{#each g.rows as r (r.f.key)}
 						{@const on = r.f.key === selected}
 						{@const ticked = selecting && isPicked(r.f)}
 						{#if r.part}<div class="part"><span>{r.part}</span><span class="rule"></span></div>{/if}
-						<div data-d={r.f.bay} data-key={r.f.key} style:padding-top="{r.gap}px">
+						<div class="item" data-d={r.f.bay} data-key={r.f.key} style:padding-top="{r.gap}px">
 							<button
 								type="button"
 								class="row"
@@ -278,18 +353,33 @@
 								onmouseleave={() => onhover(null)}
 								onfocus={() => onhover(r.f.key)}
 								onblur={() => onhover(null)}
-								onclick={() => onpick(r.f)}
+								onclick={(e) => {
+									// the second half of a double click would close it again
+									if (selecting || e.detail < 2) onpick(r.f);
+								}}
 							>
 								<span class="mark" aria-hidden="true">{ticked ? '✓' : r.mark}</span>
 								<span class="clip" class:strong={on}>{r.f.name}</span>
-								<span class="date">{date(r.f)}</span>
+								<span class="date" class:away={selecting}>{date(r.f)}</span>
 							</button>
-							<div class="more" class:open={on} inert={!on}>
+							{#if selecting}
+								<!-- the row itself ticks, so this is the way in to tick things inside -->
+								<button
+									type="button"
+									class="openit inrow"
+									style:top="{r.gap + 5}px"
+									aria-label="Open {r.f.name}"
+									onclick={() => onopen(r.f)}>Open</button
+								>
+							{/if}
+							<div class="more" class:open={on && !selecting} inert={!on || selecting}>
 								<div>
 									<div class="path clip">{[path, ...r.f.path].join('/')}</div>
-									<button type="button" class="openit" onclick={() => onopen(r.f)}
-										>{r.f.pockets ? 'Open accordion' : 'Open folder'}</button
-									>
+									{#if r.f.key !== opened && r.f.key !== coming}
+										<button type="button" class="openit" onclick={() => onopen(r.f)}
+											>{r.f.pockets ? 'Open accordion' : 'Open folder'}</button
+										>
+									{/if}
 									{#if on && !selecting && !r.f.loose}
 										<div class="tools">
 											{#if canEdit}
@@ -304,16 +394,7 @@
 										</div>
 									{/if}
 									<div class="subs">
-										{#if on}
-											{#each r.f.folders as sub (sub)}
-												<button
-													type="button"
-													class="sub clip"
-													title={sub}
-													onclick={() => onopensub(r.f, sub)}>{sub}</button
-												>
-											{/each}
-										{/if}
+										{#if on}{@render inside(r.f, [])}{/if}
 									</div>
 								</div>
 							</div>
@@ -595,6 +676,19 @@
 			color: #f3dcab;
 		}
 	}
+	.item {
+		position: relative;
+	}
+	.inrow {
+		position: absolute;
+		right: 14px;
+		margin: 0;
+		font-size: 12px;
+		line-height: 19px;
+	}
+	.away {
+		visibility: hidden;
+	}
 	.tools {
 		display: flex;
 		gap: 12px;
@@ -630,6 +724,31 @@
 		text-align: left;
 		&:hover {
 			color: #fffaf0;
+		}
+		&.now {
+			color: #e3c78d;
+			font-weight: 500;
+		}
+		&::before {
+			content: '';
+			display: inline-block;
+			width: 14px;
+			font-size: 10px;
+			color: #a88f5f;
+		}
+		&.dir::before {
+			content: '▸';
+		}
+		&.out::before {
+			content: '▾';
+		}
+		&.file {
+			box-sizing: border-box;
+			color: #8c867b;
+			text-decoration: none;
+			&:hover {
+				color: #fffaf0;
+			}
 		}
 	}
 	.none {
