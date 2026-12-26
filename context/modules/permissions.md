@@ -9,6 +9,7 @@
 - [path-utils.ts](../../src/lib/server/path-utils.ts) (+ [test](../../src/lib/server/path-utils.test.ts)) - `normalizePath`, `hasRawSeparator`, `isSafePath`, `isValidItemName`, `validateFolderName`, `validateFolderPath`. Path security tests: [path-security.test.ts](../../src/lib/server/path-security.test.ts).
 - [protected-roots.ts](../../src/lib/server/protected-roots.ts) (+ [test](../../src/lib/server/protected-roots.test.ts)) - `PROTECTED_ROOTS` (`/`, `/cloud`), `isProtectedRoot`, `canModify(level, path)`, `assertEditGrantAllowed`, `assertFolderProvisionAllowed` (these throw).
 - [siblings.ts](../../src/lib/server/siblings.ts) (+ [test](../../src/lib/server/siblings.test.ts)) - `visibleSiblings(entries, current, canSee)` with injected `canSee`.
+- [rename-guard.ts](../../src/lib/server/rename-guard.ts) (+ [test](../../src/lib/server/rename-guard.test.ts)) - `validateRenameAllowed(path, isRegisteredFolder)` with injected folder lookup; refuses renaming a registered Folder.
 - [folder-admin.ts](../../src/lib/server/folder-admin.ts) - `approveFolderRequest`, `denyFolderRequest`.
 
 ## Behavior
@@ -16,10 +17,11 @@
 - `getAccessLevel` and `resolveAccessLevel`: no login or `!isSafePath(path)` gives null, before the admin check. The requested path is not trimmed (storage gets it untrimmed); only one trailing slash is stripped. Otherwise: `isAdmin` gives edit (allowlist is empty, so unreachable); otherwise personal grants (cascade to descendants, segment-aware) plus General Grants (exact folder only, view). Longest folder path wins regardless of rank; rank breaks ties only at equal length. Unknown access strings rank 0.
 - Query pattern: `loadGrants` is one query (grants joined to folders). `getAccessLevel` costs one query per call. Multi-path requests — `deleteMany`, the download endpoint, and the `/cloud/files` load with its parent and sibling checks — call `loadGrants` once and resolve every path in memory with `resolveAccessLevel`, so grant queries stay constant as the path count grows.
 - Folder names: single segment, max 64 chars, `[A-Za-z0-9 ._-]`, no leading dot.
+- Rename refusal: the files-page `rename` action refuses any path that is a registered Folder (a `folder` row, looked up by normalized path) before touching WebDAV; the directory would move while its Grants keep pointing at the old path. Files and plain subdirectories inside a Folder are unaffected — only an exact Folder row blocks a rename. An admin re-provisions if a Folder really must be renamed.
 - `approveFolderRequest`: validates the admin-edited path, refuses Protected Roots, requires a pending request and a non-existing Folder, creates the WebDAV directory (recursive), then one transaction (folder insert, edit grant, status update). A race after directory creation can leave an orphan directory (noted in its docblock). `denyFolderRequest` silently no-ops for non-pending or unknown ids.
 
 ## Gotchas
 
 - A path needs a `folder` row before it can be granted.
-- Rename, delete and deleteMany go through `canModify`: `edit` and not a Protected Root.
+- Rename, delete and deleteMany go through `canModify`: `edit` and not a Protected Root. Rename additionally refuses a registered Folder ([rename-guard.ts](../../src/lib/server/rename-guard.ts)).
 - `hasRawSeparator` matches `PATH_SEPARATOR_` without leading underscores on purpose: the placeholder the webdav library inserts for a preceding `/` can supply them.
