@@ -3,28 +3,69 @@
 
 export const START_LABEL = 'SoClaas-ready';
 
-export type StartInput = {
-	owner: string;
-	issueAuthor: string;
+/** An open issue carrying the start label. */
+export type QueuedIssue = {
+	number: number;
+	author: string;
+	/** Who last added the label, and when (ISO 8601, so it sorts as text). */
 	labeller: string;
-	label: string;
+	labelledAt: string;
 	openBlockers: number;
 	openAgentPr: boolean;
-	otherRunActive: boolean;
 };
 
-export type Decision = { ok: true } | { ok: false; reason: string };
+export type QueuePlan = {
+	/** The issue to start now, if any. */
+	start: number | null;
+	/** Issues to drop from the queue (their label is removed), with the reason. */
+	refuse: { number: number; reason: string }[];
+	/** The status comment for every other issue still in the queue. */
+	status: { number: number; body: string }[];
+};
 
-export function canStart(i: StartInput): Decision {
-	const refuse = (reason: string): Decision => ({ ok: false, reason });
-	if (i.label !== START_LABEL) return refuse(`Only the \`${START_LABEL}\` label starts a run.`);
-	if (i.issueAuthor !== i.owner) return refuse(`Runs start only on issues written by @${i.owner}.`);
-	if (i.labeller !== i.owner) return refuse(`Runs start only when labelled by @${i.owner}.`);
-	if (i.openBlockers > 0) return refuse(`The issue has ${i.openBlockers} open blocker(s).`);
-	if (i.openAgentPr) return refuse('The issue already has an open agent PR.');
-	if (i.otherRunActive)
-		return refuse('Another run is in progress. Remove and re-add the label once it ends.');
-	return { ok: true };
+/**
+ * Orders the queue by label time and decides what starts. `running` is the issue
+ * whose run is in progress, 0 if a run is in progress for an unknown issue, null if none.
+ */
+export function planQueue(owner: string, issues: QueuedIssue[], running: number | null): QueuePlan {
+	const refuse: QueuePlan['refuse'] = [];
+	const waiting: QueuedIssue[] = [];
+	const blocked: QueuedIssue[] = [];
+	const ordered = [...issues].sort(
+		(a, b) => a.labelledAt.localeCompare(b.labelledAt) || a.number - b.number
+	);
+	for (const i of ordered) {
+		const reason =
+			i.author !== owner
+				? `Runs start only on issues written by @${owner}.`
+				: i.labeller !== owner
+					? `Runs start only when labelled by @${owner}.`
+					: i.openAgentPr
+						? 'The issue already has an open agent PR.'
+						: null;
+		if (reason) refuse.push({ number: i.number, reason });
+		else if (i.openBlockers > 0) blocked.push(i);
+		else waiting.push(i);
+	}
+	const start = running === null ? (waiting.shift()?.number ?? null) : null;
+	const now = start ?? running;
+	const runningLine = now === null ? [] : [`- Running: ${now ? `#${now}` : 'another issue'}`];
+	const status = [
+		...waiting.map((i, k) => ({
+			number: i.number,
+			body: [
+				`**SoCLaaS queue:** position ${k + 1} of ${waiting.length}.`,
+				'',
+				...runningLine,
+				...(k ? [`- Ahead: ${waiting.slice(0, k).map((w) => `#${w.number}`).join(', ')}`] : [])
+			].join('\n')
+		})),
+		...blocked.map((i) => ({
+			number: i.number,
+			body: `**SoCLaaS queue:** waiting for ${i.openBlockers} open blocker(s) to close. It joins the queue once they do.`
+		}))
+	];
+	return { start, refuse, status };
 }
 
 // One file in a diff, as `git diff --name-status -M` reports it.
@@ -160,13 +201,16 @@ export function parseNameStatus(text: string): Change[] {
 }
 
 // CLI for the workflow jobs. Prints the decision as JSON.
-//   start <input.json> | flag <name-status.txt> | files <name-status.txt> | outcome <input.json>
+//   queue <input.json> | flag <name-status.txt> | files <name-status.txt> | outcome <input.json>
 //   stop <patch> <name-status.txt>   (reads the key from SOCLAAS_API_KEY)
 if (import.meta.main) {
 	const [cmd, a, b] = process.argv.slice(2);
 	const read = (p: string) => Bun.file(p).text();
 	const commands: Record<string, () => Promise<unknown>> = {
-		start: async () => canStart(JSON.parse(await read(a))),
+		queue: async () => {
+			const q = JSON.parse(await read(a));
+			return planQueue(q.owner, q.issues, q.running);
+		},
 		flag: async () => flagSensitive(parseNameStatus(await read(a))),
 		files: async () => parseNameStatus(await read(a)),
 		stop: async () =>

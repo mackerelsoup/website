@@ -1,38 +1,62 @@
 import { test, expect } from 'bun:test';
 import {
-	canStart,
 	flagSensitive,
 	parseNameStatus,
 	parseVerdict,
+	planQueue,
 	roundOutcome,
 	stopReason
 } from './decide';
 
-const valid = {
-	owner: 'owner',
-	issueAuthor: 'owner',
+const issue = (number: number, labelledAt: string, change = {}) => ({
+	number,
+	author: 'owner',
 	labeller: 'owner',
-	label: 'SoClaas-ready',
+	labelledAt,
 	openBlockers: 0,
 	openAgentPr: false,
-	otherRunActive: false
-};
+	...change
+});
 
-test('a valid issue starts a run', () => {
-	expect(canStart(valid)).toEqual({ ok: true });
+test('the earliest labelled issue starts when nothing runs', () => {
+	const p = planQueue(
+		'owner',
+		[issue(7, '2026-12-06T10:02:00Z'), issue(9, '2026-12-06T10:01:00Z'), issue(3, '2026-12-06T10:03:00Z')],
+		null
+	);
+	expect(p.start).toBe(9);
+	expect(p.status).toEqual([
+		{ number: 7, body: '**SoCLaaS queue:** position 1 of 2.\n\n- Running: #9' },
+		{ number: 3, body: '**SoCLaaS queue:** position 2 of 2.\n\n- Running: #9\n- Ahead: #7' }
+	]);
+});
+
+test('nothing starts while a run is in progress', () => {
+	const p = planQueue('owner', [issue(7, '2026-12-06T10:00:00Z')], 0);
+	expect(p.start).toBeNull();
+	expect(p.status[0].body).toContain('Running: another issue');
+});
+
+test('a blocked issue waits without holding up the queue', () => {
+	const p = planQueue(
+		'owner',
+		[issue(1, '2026-12-06T10:00:00Z', { openBlockers: 2 }), issue(2, '2026-12-06T11:00:00Z')],
+		null
+	);
+	expect(p.start).toBe(2);
+	expect(p.status).toEqual([{ number: 1, body: expect.stringContaining('2 open blocker(s)') }]);
 });
 
 test.each([
-	['another author', { issueAuthor: 'stranger' }, /written by/],
+	['another author', { author: 'stranger' }, /written by/],
 	['another labeller', { labeller: 'stranger' }, /labelled by/],
-	['a different label', { label: 'ready-for-agent' }, /label/],
-	['an open blocker', { openBlockers: 1 }, /blocker/],
-	['an existing agent PR', { openAgentPr: true }, /open agent PR/],
-	['another active run', { otherRunActive: true }, /another run/i]
-])('a run is refused for %s', (_, change, reason) => {
-	const d = canStart({ ...valid, ...change });
-	expect(d.ok).toBe(false);
-	if (!d.ok) expect(d.reason).toMatch(reason);
+	['an existing agent PR', { openAgentPr: true }, /open agent PR/]
+])('an issue is refused for %s', (_, change, reason) => {
+	const p = planQueue('owner', [issue(5, '2026-12-06T10:00:00Z', change)], null);
+	expect(p.start).toBeNull();
+	expect(p.status).toEqual([]);
+	expect(p.refuse[0].number).toBe(5);
+	expect(p.refuse[0].reason).toMatch(reason);
 });
 
 test.each([

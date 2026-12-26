@@ -1,12 +1,19 @@
-# SoCLaaS pipeline (issue #20): the owner labels an issue SoClaas-ready, a coding agent
-# builds it into a draft PR, checks and a Claude review gate it, for at most three rounds.
-# Every decision that needs no model lives in scripts/soclaas/decide.ts. See
+# SoCLaaS pipeline (issue #20): a coding agent builds an issue into a draft PR, checks and
+# a Claude review gate it, for at most three rounds. Started one issue at a time by the
+# queue (soclaas-queue.yml) once the owner labels the issue SoClaas-ready. Every decision
+# that needs no model lives in scripts/soclaas/decide.ts. See
 # context/modules/soclaas-pipeline.md.
 name: SoCLaaS
+# The queue reads the issue number back from this title.
+run-name: 'SoCLaaS #${{ inputs.issue }}'
 
 on:
-  issues:
-    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+        type: number
 
 permissions: {}
 
@@ -15,78 +22,41 @@ defaults:
   run:
     shell: bash
 
+env:
+  N: ${{ inputs.issue }}
+
 jobs:
+  # Reads the issue once, so every round works from the same text.
   gate:
-    if: github.event.label.name == 'SoClaas-ready'
     runs-on: ubuntu-latest
     permissions:
-      actions: read
-      contents: read
       issues: write
-      pull-requests: read
     outputs:
-      ok: ${{ steps.decide.outputs.ok }}
+      title: ${{ steps.issue.outputs.title }}
+      body: ${{ steps.issue.outputs.body }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-      - id: decide
+      - id: issue
         env:
           GH_TOKEN: ${{ github.token }}
-          N: ${{ github.event.issue.number }}
           OWNER: ${{ github.repository_owner }}
-          AUTHOR: ${{ github.event.issue.user.login }}
-          LABELLER: ${{ github.event.sender.login }}
-          LABEL: ${{ github.event.label.name }}
         run: |
-          blockers=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" --jq '.issue_dependencies_summary.blocked_by')
-          # Fail closed: a missing summary prints null, which must not read as zero blockers.
-          [[ "$blockers" =~ ^[0-9]+$ ]] || { echo "No blocker count: $blockers"; exit 1; }
-          prs=$(gh pr list -R "$GITHUB_REPOSITORY" --head "soclaas/issue-$N" --state open --json number --jq 'length')
-          # A run is active if any of its jobs is unfinished; runs for other labels skip at once.
-          active=0
-          running=""
-          while IFS=$'\t' read -r id url title; do
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.status != "completed")] | length')
-            if [ "$n" -gt 0 ]; then
-              active=$((active + n))
-              running+="- $title: $url"$'\n'
-            fi
-          done < <(gh run list -R "$GITHUB_REPOSITORY" --workflow soclaas.yml --limit 50 --json databaseId,status,url,displayTitle \
-              --jq ".[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID) | [.databaseId, .url, .displayTitle] | @tsv")
-          jq -n --arg owner "$OWNER" --arg author "$AUTHOR" --arg labeller "$LABELLER" --arg label "$LABEL" \
-            --argjson blockers "$blockers" --argjson prs "$prs" --argjson active "$active" \
-            '{owner: $owner, issueAuthor: $author, labeller: $labeller, label: $label,
-              openBlockers: $blockers, openAgentPr: ($prs > 0), otherRunActive: ($active > 0)}' > start.json
-          d=$(bun scripts/soclaas/decide.ts start start.json)
-          if [ "$(jq -r .ok <<<"$d")" = true ]; then
-            echo ok=true >> "$GITHUB_OUTPUT"
-          else
-            reason=$(jq -r .reason <<<"$d")
-            {
-              echo "SoCLaaS run refused: $reason"
-              if [ -n "$running" ]; then printf '\nRuns in progress:\n%s' "$running"; fi
-            } > refused.md
-            gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body-file refused.md
-            echo ok=false >> "$GITHUB_OUTPUT"
-            # A refused run shows as failed, not green; the comment above explains why.
-            echo "::error::$reason"
-            exit 1
-          fi
-      # A refusal has already commented; this covers the checks themselves breaking.
-      - if: failure() && steps.decide.outputs.ok != 'false'
+          gh api "repos/$GITHUB_REPOSITORY/issues/$N" > issue.json
+          # The queue checked this already; a manual dispatch must not skip it.
+          [ "$(jq -r .user.login issue.json)" = "$OWNER" ] || { echo "::error::#$N is not written by @$OWNER"; exit 1; }
+          d="EOF_$(openssl rand -hex 16)"
+          {
+            echo "title<<$d"; jq -r .title issue.json; echo "$d"
+            echo "body<<$d"; jq -r '.body // ""' issue.json; echo "$d"
+          } >> "$GITHUB_OUTPUT"
+      - if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          N: ${{ github.event.issue.number }}
         run: |
-          gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "SoCLaaS run refused: the start checks failed. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "SoCLaaS run could not start. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   # One round is defined once in soclaas-round.yml and called up to three times.
   round1:
     needs: gate
-    if: needs.gate.outputs.ok == 'true'
     uses: ./.github/workflows/soclaas-round.yml
     permissions:
       contents: write
@@ -94,12 +64,15 @@ jobs:
       pull-requests: write
     with:
       round: 1
+      issue: ${{ inputs.issue }}
+      title: ${{ needs.gate.outputs.title }}
+      body: ${{ needs.gate.outputs.body }}
     secrets:
       SOCLAAS_API_KEY: ${{ secrets.SOCLAAS_API_KEY }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   round2:
-    needs: round1
+    needs: [gate, round1]
     # A round whose checks failed ends in failure; still continue.
     if: ${{ !cancelled() && needs.round1.outputs.result == 'next-round' }}
     uses: ./.github/workflows/soclaas-round.yml
@@ -109,12 +82,15 @@ jobs:
       pull-requests: write
     with:
       round: 2
+      issue: ${{ inputs.issue }}
+      title: ${{ needs.gate.outputs.title }}
+      body: ${{ needs.gate.outputs.body }}
     secrets:
       SOCLAAS_API_KEY: ${{ secrets.SOCLAAS_API_KEY }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   round3:
-    needs: round2
+    needs: [gate, round2]
     # A round whose checks failed ends in failure; still continue.
     if: ${{ !cancelled() && needs.round2.outputs.result == 'next-round' }}
     uses: ./.github/workflows/soclaas-round.yml
@@ -124,6 +100,22 @@ jobs:
       pull-requests: write
     with:
       round: 3
+      issue: ${{ inputs.issue }}
+      title: ${{ needs.gate.outputs.title }}
+      body: ${{ needs.gate.outputs.body }}
     secrets:
       SOCLAAS_API_KEY: ${{ secrets.SOCLAAS_API_KEY }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # Hands over to the queue however the run ended. The queue ignores this run, which is
+  # still in progress while this job runs.
+  next:
+    needs: [gate, round1, round2, round3]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run soclaas-queue.yml -R "$GITHUB_REPOSITORY" --ref main -f finished="$GITHUB_RUN_ID"

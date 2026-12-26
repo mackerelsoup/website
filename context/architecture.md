@@ -66,4 +66,4 @@ Stale transfers and sessions (30 min) are purged opportunistically on each uploa
 - WebDAV (apparently Apache behind TLS termination; unclear) and Postgres are external. Dev Postgres: [compose.yaml](../compose.yaml).
 - `WEBDAV_URL`, `WEBDAV_PASSWORD` are build-time (`$env/static/private`); `DATABASE_URL` and admin credentials are runtime.
 - `df` is GNU/Linux only, so disk space works only on a Linux host.
-- CI: the only workflow is the SoCLaaS pipeline ([soclaas-pipeline.md](modules/soclaas-pipeline.md)), on GitHub-hosted runners; it never deploys.
+- CI: the only workflows are the SoCLaaS pipeline and its queue ([soclaas-pipeline.md](modules/soclaas-pipeline.md)), on GitHub-hosted runners; it never deploys.
