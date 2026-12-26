@@ -5,7 +5,7 @@ type List = (path: string) => Promise<FileStat[]>;
 type CanSee = (path: string) => boolean;
 
 /** Requests one index may have open at a time. */
-const MAX_REQUESTS = 6;
+export const MAX_REQUESTS = 6;
 
 /** Runs jobs in order, at most `max` at once. */
 export function limiter(max: number) {
@@ -91,21 +91,21 @@ export async function loadCabinetIndex(
 	};
 }
 
+/** What the client gets to know about a file or folder. */
+export const toEntry = (
+	{ basename, filename, type, size, lastmod }: FileStat,
+	canEdit: CanSee
+): Entry => ({ basename, filename, type, size, lastmod, edit: canEdit(filename) });
+
 /** The entries of the open folder, or only its loose files, by name. */
 export async function loadContents(
 	path: string,
 	loose: boolean,
 	list: List,
-	canSee: CanSee
+	{ canSee, canEdit }: { canSee: CanSee; canEdit: CanSee }
 ): Promise<Entry[]> {
 	return (await list(path))
 		.filter((e) => (!loose || e.type === 'file') && canSee(e.filename))
 		.sort(byName)
-		.map(({ basename, filename, type, size, lastmod }) => ({
-			basename,
-			filename,
-			type,
-			size,
-			lastmod
-		}));
+		.map((e) => toEntry(e, canEdit));
 }

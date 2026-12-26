@@ -28,7 +28,20 @@ export interface CabinetIndex {
 	drawers: IndexDrawer[];
 }
 
-export type Entry = Pick<FileStat, 'basename' | 'filename' | 'type' | 'size' | 'lastmod'>;
+export interface Entry extends Pick<
+	FileStat,
+	'basename' | 'filename' | 'type' | 'size' | 'lastmod'
+> {
+	/** May be renamed, moved and deleted by whoever is looking. */
+	edit: boolean;
+}
+
+/** What a folder holds. `whole` is false when not all of it could be counted. */
+export interface Holds {
+	folders: number;
+	files: number;
+	whole: boolean;
+}
 
 /** Contents of the open folder; `error` when storage could not list it. */
 export type Contents = { entries: Entry[]; error?: false } | { entries?: undefined; error: true };
@@ -82,19 +95,33 @@ export function cabinetHref(base: string, path: readonly string[], loose = false
  * Names directly below `/cloud` that belong to other pages. A storage folder with one of these
  * names has no cabinet and stays in the explorer.
  */
-export const RESERVED: readonly string[] = [
-	'files',
-	'file',
-	'admin',
-	'api',
-	'no-access'
-];
+export const RESERVED: readonly string[] = ['files', 'file', 'admin', 'api', 'no-access'];
 
 /** URL of the cabinet for a storage path, or null when it is not a cabinet's root folder. */
 export function cabinetFor(storagePath: string): string | null {
 	const name = /^\/cloud\/([^/]+)\/?$/.exec(storagePath)?.[1];
 	return name && !RESERVED.includes(name) ? cabinetHref('/cloud', [name]) : null;
 }
+
+/**
+ * URL that shows a folder: its cabinet, the cabinet's full list, the explorer for `/cloud`, or a
+ * plain list for anything without a cabinet.
+ */
+export function folderHref(path: string, list = false): string {
+	if (path === '/cloud') return path;
+	const [, top, root, ...rest] = path.split('/');
+	if (top !== 'cloud' || !root || RESERVED.includes(root))
+		return `/cloud/files?path=${encodeURIComponent(path)}`;
+	return cabinetHref('/cloud', [root, ...rest]) + (list ? '?view=list' : '');
+}
+
+export const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
+export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+/** Something in `path` with this name. */
+export const inside = (path: string, name: string) => `${path === '/' ? '' : path}/${name}`;
+
+/** A cabinet itself, not something inside one. Access goes by its name, so that has to stay. */
+export const isRootFolder = (path: string) => parentOf(path) === '/cloud';
 
 /** False when `item` is already in `dest`, or `dest` is the item itself or inside it. */
 export function canMoveInto(item: string, dest: string): boolean {
@@ -108,13 +135,13 @@ export function canMoveInto(item: string, dest: string): boolean {
  * from inside it. Browse storage from the dialog if that is not enough.
  */
 export function moveTargets(
-	index: CabinetIndex,
+	index: CabinetIndex | undefined,
 	items: readonly string[],
 	nearby: readonly string[]
 ): string[] {
-	const all = [index.path];
-	for (const d of index.drawers) {
-		const drawer = `${index.path}/${d.name}`;
+	const all = index ? [index.path] : [];
+	for (const d of index?.drawers ?? []) {
+		const drawer = `${index!.path}/${d.name}`;
 		all.push(drawer);
 		for (const f of d.folders)
 			all.push(`${drawer}/${f.name}`, ...f.folders.map((n) => `${drawer}/${f.name}/${n}`));
@@ -134,6 +161,26 @@ export function addPicks<T extends { path: string }>(
 ): T[] {
 	const holds = (a: T, b: T) => `${b.path}/`.startsWith(`${a.path}/`);
 	return [...picked.filter((p) => !items.some((i) => holds(i, p) || holds(p, i))), ...items];
+}
+
+/** Where the folder at `path` is after an action; its closest remaining parent if it was deleted. */
+export function follow(
+	c: {
+		renamed?: [from: string, to: string];
+		moved?: { from: string[]; to: string };
+		deleted?: string[];
+	},
+	path: string
+): string {
+	const holds = (p: string) => `${path}/`.startsWith(`${p}/`);
+	const gone = c.deleted?.find(holds);
+	if (gone) return parentOf(gone);
+	const pairs = [
+		...(c.renamed ? [c.renamed] : []),
+		...(c.moved?.from.map((from) => [from, inside(c.moved!.to, nameOf(from))]) ?? [])
+	];
+	const pair = pairs.find(([from]) => holds(from));
+	return pair ? pair[1] + path.slice(pair[0].length) : path;
 }
 
 /** Pockets for a folder: one per subfolder, plus one for loose files if there are any. */
@@ -312,6 +359,59 @@ const KINDS: [string, RegExp][] = [
 	['Document', /^(docx?|odt|pages)$/],
 	['Archive', /^(zip|rar|7z|gz|tar|tgz|xz|bz2)$/]
 ];
+
+/** 'Cabinet', 'Folder', or what sort of file it is. */
+export function kindOf(e: Pick<Entry, 'type' | 'basename' | 'filename'>): string {
+	if (e.type === 'file') return fileKind(e.basename);
+	return cabinetFor(e.filename) ? 'Cabinet' : 'Folder';
+}
+
+const some = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+/** '3 folders, 9 files'; a cabinet's folders are its drawers. */
+export function inWords(h: Omit<Holds, 'whole'>, cabinet = false): string {
+	const parts = [
+		h.folders ? some(h.folders, cabinet ? 'drawer' : 'folder') : '',
+		h.files ? some(h.files, 'file') : ''
+	];
+	return parts.filter(Boolean).join(', ') || 'Empty';
+}
+
+/** Where a result lives, as 'in zt / … / volumes'. Everything is in `/cloud`, so that is left out. */
+export function whereIs(path: string): string {
+	const above = path.split('/').slice(1, -1);
+	const names = above[0] === 'cloud' && above.length > 1 ? above.slice(1) : above;
+	return `in ${(names.length > 3 ? [names[0], '…', names[names.length - 1]] : names).join(' / ')}`;
+}
+
+export type SortBy = 'name' | 'kind' | 'size' | 'date';
+
+/** Folders always come before files; equal ones go by name. */
+export function sortEntries(
+	entries: readonly Entry[],
+	by: SortBy,
+	down: boolean,
+	held: ReadonlyMap<string, Holds | null>
+): Entry[] {
+	const size = (e: Entry) => {
+		if (e.type === 'file') return e.size;
+		const h = held.get(e.filename);
+		return h ? h.folders + h.files : -1;
+	};
+	const name = (a: Entry, b: Entry) => a.basename.localeCompare(b.basename);
+	const compare = {
+		name,
+		kind: (a: Entry, b: Entry) => kindOf(a).localeCompare(kindOf(b)),
+		size: (a: Entry, b: Entry) => size(a) - size(b),
+		date: (a: Entry, b: Entry) => (Date.parse(a.lastmod) || 0) - (Date.parse(b.lastmod) || 0)
+	}[by];
+	return [...entries].sort(
+		(a, b) =>
+			Number(a.type === 'file') - Number(b.type === 'file') ||
+			(down ? -1 : 1) * compare(a, b) ||
+			name(a, b)
+	);
+}
 
 export function fileKind(name: string): string {
 	const ext = /[^.]\.([^.]+)$/.exec(name)?.[1].toLowerCase() ?? '';

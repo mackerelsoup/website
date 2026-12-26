@@ -9,10 +9,19 @@ import {
 	cabinetHref,
 	fileKind,
 	flattenLabel,
+	folderHref,
+	follow,
+	inWords,
+	isRootFolder,
+	kindOf,
 	placeFolders,
 	pocketCount,
+	sortEntries,
 	stagger,
+	whereIs,
 	type CabinetIndex,
+	type Entry,
+	type SortBy,
 	type IndexFolder
 } from './model';
 import { ACCORDIONS } from './accordion-geometry';
@@ -193,4 +202,66 @@ test('move targets leave out every folder that one of the items rules out', () =
 		'/cloud/zt/A/one',
 		'/cloud/zt/B'
 	]);
+});
+
+test('every folder has one URL, and only cabinets have a list view', () => {
+	expect(folderHref('/cloud')).toBe('/cloud');
+	expect(folderHref('/cloud/zt', true)).toBe('/cloud/zt?view=list');
+	expect(folderHref('/cloud/zt/a #1/b?')).toBe('/cloud/zt/a%20%231/b%3F');
+	expect(folderHref('/cloud/admin/x', true)).toBe('/cloud/files?path=%2Fcloud%2Fadmin%2Fx');
+	expect(folderHref('/family')).toBe('/cloud/files?path=%2Ffamily');
+	expect(folderHref('/')).toBe('/cloud/files?path=%2F');
+	expect(isRootFolder('/cloud/zt')).toBe(true);
+	expect(isRootFolder('/cloud/zt/a')).toBe(false);
+});
+
+const entry = (filename: string, size = -1, lastmod = ''): Entry => ({
+	basename: filename.slice(filename.lastIndexOf('/') + 1),
+	filename,
+	type: size < 0 ? 'directory' : 'file',
+	size: Math.max(0, size),
+	lastmod,
+	edit: false
+});
+
+test('folders sort before files whichever way the list is sorted', () => {
+	const held = new Map([['/x/b', { folders: 1, files: 4, whole: true }]]);
+	const list = [
+		entry('/x/big.zip', 900, '2026-01-02'),
+		entry('/x/a'),
+		entry('/x/new.txt', 5, '2026-03-01'),
+		entry('/x/b')
+	];
+	const names = (by: SortBy, down: boolean) =>
+		sortEntries(list, by, down, held).map((e) => e.basename);
+	expect(names('name', false)).toEqual(['a', 'b', 'big.zip', 'new.txt']);
+	expect(names('name', true)).toEqual(['b', 'a', 'new.txt', 'big.zip']);
+	expect(names('size', true)).toEqual(['b', 'a', 'big.zip', 'new.txt']);
+	expect(names('date', true)).toEqual(['a', 'b', 'new.txt', 'big.zip']);
+	expect(names('kind', false)).toEqual(['a', 'b', 'big.zip', 'new.txt']);
+});
+
+test('kinds and counts in words', () => {
+	expect(kindOf(entry('/cloud/zt'))).toBe('Cabinet');
+	expect(kindOf(entry('/cloud/admin'))).toBe('Folder');
+	expect(kindOf(entry('/cloud/zt/a.pdf', 1))).toBe('PDF');
+	expect(inWords({ folders: 1, files: 3 })).toBe('1 folder, 3 files');
+	expect(inWords({ folders: 7, files: 0 }, true)).toBe('7 drawers');
+	expect(inWords({ folders: 0, files: 0 })).toBe('Empty');
+});
+
+test('a result says where it lives, and long paths lose their middle', () => {
+	expect(whereIs('/cloud/a.txt')).toBe('in cloud');
+	expect(whereIs('/cloud/zt/Projects/a.txt')).toBe('in zt / Projects');
+	expect(whereIs('/cloud/zt/P/H/D/v/a.txt')).toBe('in zt / … / v');
+	expect(whereIs('/family/a.txt')).toBe('in family');
+});
+
+test('the folder on screen is followed when it, or one above it, changes', () => {
+	const at = '/cloud/zt/A/b';
+	expect(follow({}, at)).toBe(at);
+	expect(follow({ renamed: ['/cloud/zt/A', '/cloud/zt/C'] }, at)).toBe('/cloud/zt/C/b');
+	expect(follow({ renamed: ['/cloud/zt/A/bc', '/cloud/zt/A/d'] }, at)).toBe(at);
+	expect(follow({ moved: { from: ['/x', at], to: '/cloud/zt/D' } }, at)).toBe('/cloud/zt/D/b');
+	expect(follow({ deleted: ['/cloud/zt/A'] }, at)).toBe('/cloud/zt');
 });

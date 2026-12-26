@@ -58,11 +58,14 @@ describe('loadCabinetIndex', () => {
 });
 
 test('loadContents: loose leaves out folders, and only the shown fields are sent', async () => {
+	const allow = { canSee, canEdit: (p: string) => p.endsWith('y.txt') };
 	const names = async (loose: boolean) =>
-		(await loadContents('/cloud/zt/A/one', loose, list, canSee)).map((e) => e.basename);
+		(await loadContents('/cloud/zt/A/one', loose, list, allow)).map((e) => e.basename);
 	expect(await names(false)).toEqual(['sub', 'y.txt']);
 	expect(await names(true)).toEqual(['y.txt']);
-	expect((await loadContents('/cloud/zt/A/one', true, list, canSee))[0]).not.toHaveProperty('etag');
+	const [file] = await loadContents('/cloud/zt/A/one', true, list, allow);
+	expect(file).not.toHaveProperty('etag');
+	expect(file.edit).toBe(true);
 });
 
 test('limiter never runs more than its maximum, and a failure frees the slot', async () => {
