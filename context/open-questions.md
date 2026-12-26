@@ -9,7 +9,6 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Hardcoded fallback identity | With no `Tailscale-User-Login` header the hook assigns a fixed identity (no dev guard), so header-less requests act as that user and `!login` guards never fire. Decided 2026-12-05: dev-only; not done yet. ADR 0001 warns about this exposure. | [hooks.server.ts](../src/hooks.server.ts) |
 | Init body unvalidated | `size`, `totalChunks` trusted. `transferId` and `filename` are validated. | [init](../src/routes/cloud/files/upload/init/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts) |
 | Transfer hijack/collision | Keyed only by `transferId`. Init now answers 409 for a different dest/filename; chunk endpoint still does not check the caller initialized it (it does require `edit` on the stored dest). Two concurrent first inits of one id can both pass, the later record winning and sharing the chunk dir. | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) |
-| Rename within a granted root | Renaming the Folder a Grant sits on needs `edit` on it only, not on its parent, so the new name lands outside the Grant (which keeps the old path). | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | `returnPath` unvalidated | Only used in the redirect back to the listing, which checks access again. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | Unauthenticated SSE | Any caller with an `uploadId` reads the session; sessions are created for any id; no `cancel` hook (listener leak); event log unbounded. | [upload-progress](../src/routes/cloud/files/upload-progress/+server.ts), [upload-state.ts](../src/lib/server/upload-state.ts) |
 | `complete` event semantics | Fires only when `fileIndex === totalFiles - 1`; out-of-order finishes could misfire or never fire. Whether the client serializes files is unclear. | [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
@@ -42,6 +41,12 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 |---|---|
 | Uncaught WebDAV errors: rename, delete, deleteMany, createFolder gave 500s | All four catch storage errors and report inline (`fail(502)` messages; createFolder via the modal's server error) |
 | `deleteMany` used `Promise.all`, so one failure left partial deletes unreported | `deleteManyItems` (`Promise.allSettled`) keeps the successful deletes and reports the failed basenames in a red inline notice |
+
+## Resolved (registered Folder renames, issue #28, 2026-12-06)
+
+| Was | Now |
+|---|---|
+| Renaming a registered Folder moved the directory on disk while its Grants kept pointing at the old path — the owner lost access and the Folder escaped its Grants | The `rename` action refuses any path with a `folder` row (`validateRenameAllowed`), with a visible message; files and unregistered subdirectories inside a Folder still rename, and an admin re-provisions if a Folder really must be renamed |
 
 ## Admin and grants
 
