@@ -40,7 +40,7 @@ type Access = Pick<Awaited<ReturnType<typeof accessOf>>, 'canSee' | 'canEdit'>;
 /** The entries of a folder; a storage fault comes back as a state the page can show. */
 export async function openFolder(path: string, loose: boolean, access: Access): Promise<Contents> {
 	try {
-		return { entries: await loadContents(path, loose, list, access) };
+		return await loadContents(path, loose, list, access);
 	} catch (e) {
 		console.error('folder could not be listed', e);
 		return { error: true };

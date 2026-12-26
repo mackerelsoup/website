@@ -314,6 +314,7 @@
 			{title}
 			{crumbs}
 			{entries}
+			locked={now?.locked}
 			failed={!!now?.error}
 			canAdd={canEdit}
 			cabinetHref={index ? folderHref(path) : null}
@@ -346,6 +347,7 @@
 			{title}
 			{crumbs}
 			{entries}
+			locked={now?.locked}
 			failed={!!now?.error}
 			addTo={canEdit ? { to: at } : null}
 			{narrow}

@@ -43,8 +43,13 @@ export interface Holds {
 	whole: boolean;
 }
 
-/** Contents of the open folder; `error` when storage could not list it. */
-export type Contents = { entries: Entry[]; error?: false } | { entries?: undefined; error: true };
+/**
+ * Contents of the open folder; `error` when storage could not list it. `locked` names the folders
+ * in `/cloud` that whoever is looking may not open.
+ */
+export type Contents =
+	| { entries: Entry[]; locked?: string[]; error?: false }
+	| { entries?: undefined; locked?: undefined; error: true };
 
 export const LOOSE = 'Loose files';
 export const UNFILED = 'Unfiled';

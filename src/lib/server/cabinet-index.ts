@@ -97,15 +97,24 @@ export const toEntry = (
 	canEdit: CanSee
 ): Entry => ({ basename, filename, type, size, lastmod, edit: canEdit(filename) });
 
-/** The entries of the open folder, or only its loose files, by name. */
+/**
+ * The entries of the open folder, or only its loose files, by name. Everyone's own folder is in
+ * `/cloud`, so there the folders `canSee` rejects are listed too, by name and nothing else.
+ */
 export async function loadContents(
 	path: string,
 	loose: boolean,
 	list: List,
 	{ canSee, canEdit }: { canSee: CanSee; canEdit: CanSee }
-): Promise<Entry[]> {
-	return (await list(path))
-		.filter((e) => (!loose || e.type === 'file') && canSee(e.filename))
-		.sort(byName)
-		.map((e) => toEntry(e, canEdit));
+): Promise<{ entries: Entry[]; locked: string[] }> {
+	const all = (await list(path)).sort(byName);
+	return {
+		entries: all
+			.filter((e) => (!loose || e.type === 'file') && canSee(e.filename))
+			.map((e) => toEntry(e, canEdit)),
+		locked:
+			path === '/cloud'
+				? all.filter((e) => e.type === 'directory' && !canSee(e.filename)).map((e) => e.basename)
+				: []
+	};
 }

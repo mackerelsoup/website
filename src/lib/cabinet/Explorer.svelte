@@ -35,6 +35,7 @@
 		title,
 		crumbs,
 		entries,
+		locked = [],
 		failed,
 		canAdd,
 		cabinetHref,
@@ -47,6 +48,8 @@
 		crumbs: Crumb[];
 		/** What is in the folder, null while it is on its way. */
 		entries: Entry[] | null;
+		/** Folders next to them that this person may not open. */
+		locked?: string[];
 		failed: boolean;
 		canAdd: boolean;
 		/** The same folder in its cabinet, if it has one. */
@@ -74,6 +77,9 @@
 	const q = $derived(files.query.trim());
 	const shown = $derived(q ? (files.found?.entries ?? null) : entries);
 	const rows = $derived(shown ? sortEntries(shown, by, down, files.held) : []);
+	// a search only looks where this person may
+	const barred = $derived(q ? [] : locked);
+	const total = $derived(rows.length + barred.length);
 	const waiting = $derived(!shown && !(q ? files.searchFailed : failed));
 	const picked = $derived(files.picked);
 	const multi = $derived(files.selecting || picked.length > 1);
@@ -86,11 +92,11 @@
 			const here = rows.filter((r) => files.paths.has(r.filename)).length;
 			// ticks can come from other folders too
 			return here === picked.length
-				? `${here} of ${rows.length} selected`
+				? `${here} of ${total} selected`
 				: `${picked.length} selected, ${picked.length - here} elsewhere`;
 		}
 		if (q) return files.found?.whole ? `${rows.length} found` : `First ${rows.length} found`;
-		return `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`;
+		return `${total} ${total === 1 ? 'item' : 'items'}`;
 	});
 
 	const sizeOf = (e: Entry) => {
@@ -237,8 +243,9 @@
 				['Access', one.edit ? 'Can edit' : 'View only']
 			];
 		}
-		const dirs = entries?.filter((e) => e.type === 'directory').length ?? 0;
-		const rest = (entries?.length ?? 0) - dirs;
+		const own = entries?.filter((e) => e.type === 'directory').length ?? 0;
+		const rest = (entries?.length ?? 0) - own;
+		const dirs = own + locked.length;
 		const top = at === '/cloud';
 		return [
 			...(top ? [] : ([['Kind', cabinetFor(at) ? 'Cabinet' : 'Folder']] as [string, string][])),
@@ -550,6 +557,20 @@
 								</td>
 							</tr>
 						{/each}
+						{#each barred as name (name)}
+							<tr class="locked" aria-disabled="true">
+								<th scope="row" class="c1">
+									<div class="cell">
+										<span class="box"><Icon d={ICONS.cabinet} size={18} width={1.1} /></span>
+										<span class="cut" title={name}>{name}</span>
+									</div>
+								</th>
+								<td class="c2">Cabinet</td>
+								<td class="c3">No access</td>
+								<td class="c4"></td>
+								<td class="c5"></td>
+							</tr>
+						{/each}
 					</tbody>
 				</table>
 				{#if waiting}
@@ -558,7 +579,7 @@
 							<div class="ghost"><span style:width="{w}%"></span></div>
 						{/each}
 					</div>
-				{:else if !rows.length && !drafting}
+				{:else if !total && !drafting}
 					<div class="blank">
 						{#if q && files.searchFailed}
 							<p>The search did not work. Try again.</p>
@@ -790,7 +811,7 @@
 		}
 		tr {
 			cursor: default;
-			&:hover > * {
+			&:not(.locked):hover > * {
 				background: rgba(243, 238, 227, 0.035);
 			}
 			&.picked > * {
@@ -799,6 +820,13 @@
 			}
 			&.picked td {
 				color: #b9b09d;
+			}
+			&.locked th {
+				color: #8c867b;
+				.box {
+					color: #6b655b;
+					cursor: default;
+				}
 			}
 			&.draft th {
 				overflow: visible;

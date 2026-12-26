@@ -47,6 +47,7 @@
 		title,
 		crumbs,
 		entries,
+		locked = [],
 		failed,
 		drawers = null,
 		addTo,
@@ -63,6 +64,8 @@
 		crumbs: Crumb[];
 		/** What is in the folder, null while it is on its way. */
 		entries: Entry[] | null;
+		/** Folders next to them that this person may not open. */
+		locked?: string[];
 		failed: boolean;
 		drawers?: Drawers | null;
 		/** Where new things go; null where nothing may be added. */
@@ -219,7 +222,9 @@
 		].filter((g) => g.rows.length);
 	}
 
-	const total = $derived(groups.reduce((n, g) => n + g.rows.length, 0));
+	// a search only looks where this person may
+	const barred = $derived(q ? [] : locked);
+	const total = $derived(groups.reduce((n, g) => n + g.rows.length, barred.length));
 	const waiting = $derived(
 		q ? !files.found && !files.searchFailed : !drawers && !entries && !failed
 	);
@@ -643,6 +648,26 @@
 							{/each}
 						</section>
 					{/each}
+					{#if barred.length}
+						<section aria-label="No access">
+							<div class="hd plain">
+								<h2 class="cut">No access</h2>
+								<span class="n">{barred.length}</span>
+							</div>
+							{#each barred as name (name)}
+								<div class="line">
+									<div class="cells">
+										<div class="row locked" title={name}>
+											<span class="lead" aria-hidden="true"
+												><Icon d={ICONS.cabinet} width={1.15} /></span
+											>
+											<span class="text"><span class="cut">{name}</span></span>
+										</div>
+									</div>
+								</div>
+							{/each}
+						</section>
+					{/if}
 					{#if waiting}
 						<div aria-hidden="true">
 							{#each [62, 44, 71, 38, 55, 48] as w (w)}
@@ -959,6 +984,14 @@
 			padding-right: 0;
 			font-size: 16px;
 			line-height: 21px;
+		}
+	}
+	.locked,
+	.locked:hover {
+		color: #8c867b;
+		cursor: default;
+		.lead {
+			color: #6b655b;
 		}
 	}
 	.inside .row {

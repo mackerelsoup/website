@@ -60,12 +60,34 @@ describe('loadCabinetIndex', () => {
 test('loadContents: loose leaves out folders, and only the shown fields are sent', async () => {
 	const allow = { canSee, canEdit: (p: string) => p.endsWith('y.txt') };
 	const names = async (loose: boolean) =>
-		(await loadContents('/cloud/zt/A/one', loose, list, allow)).map((e) => e.basename);
+		(await loadContents('/cloud/zt/A/one', loose, list, allow)).entries.map((e) => e.basename);
 	expect(await names(false)).toEqual(['sub', 'y.txt']);
 	expect(await names(true)).toEqual(['y.txt']);
-	const [file] = await loadContents('/cloud/zt/A/one', true, list, allow);
+	const [file] = (await loadContents('/cloud/zt/A/one', true, list, allow)).entries;
 	expect(file).not.toHaveProperty('etag');
 	expect(file.edit).toBe(true);
+});
+
+test('loadContents: only /cloud names the folders one may not open', async () => {
+	const entry = (filename: string, type: string) => ({
+		filename,
+		type,
+		basename: filename.slice(filename.lastIndexOf('/') + 1),
+		size: 7,
+		lastmod: 'then'
+	});
+	const some = async (path: string) =>
+		[
+			entry(`${path}/secret b`, 'directory'),
+			entry(`${path}/mine`, 'directory'),
+			entry(`${path}/hidden a`, 'directory'),
+			entry(`${path}/secret.txt`, 'file')
+		] as never;
+	const load = (path: string) => loadContents(path, false, some, { canSee, canEdit: canSee });
+	const top = await load('/cloud');
+	expect(top.entries.map((e) => e.basename)).toEqual(['mine']);
+	expect(top.locked).toEqual(['hidden a', 'secret b']);
+	expect(JSON.stringify(await load('/cloud/zt'))).not.toMatch(/secret|hidden/);
 });
 
 test('limiter never runs more than its maximum, and a failure frees the slot', async () => {
