@@ -2,7 +2,7 @@ import { computeTransferId, totalChunks, CHUNK_SIZE } from '$lib/upload-constant
 import type { UploadEvent } from '$lib/server/upload-state';
 import { type ConflictChoice } from '$lib/upload-conflict';
 
-export type FileState = 'waiting' | 'sending' | 'saving' | 'done' | 'failed';
+export type FileState = 'waiting' | 'sending' | 'saving' | 'done' | 'skipped' | 'failed';
 
 export interface UploadFile {
 	name: string;
@@ -34,7 +34,11 @@ export class UploadManager {
 	speed = $state(0); // smoothed bytes/s, 0 until a chunk has been timed
 
 	/** Files that are neither saved nor failed. */
-	readonly left = $derived(this.files.filter((f) => !['done', 'failed'].includes(f.state)).length);
+	readonly left = $derived(
+		this.files.filter((f) => !['done', 'skipped', 'failed'].includes(f.state)).length
+	);
+	/** Files left out because their name was taken. */
+	readonly skipped = $derived(this.files.filter((f) => f.state === 'skipped').length);
 	readonly failed = $derived(this.files.filter((f) => f.state === 'failed').length);
 	readonly percent = $derived(
 		this.files.length
@@ -51,13 +55,14 @@ export class UploadManager {
 			: null
 	);
 
-	/** Called when nothing is left to send; `saved` counts what arrived since the last call. */
-	onsettled: ((saved: number, failed: number) => void) | null = null;
+	/** Called when nothing is left to send; `saved` and `skipped` count since the last call. */
+	onsettled: ((saved: number, failed: number, skipped: number) => void) | null = null;
 
 	private controller = new AbortController();
 	private wake: (() => void) | null = null;
 	private running = false;
 	private saved = 0;
+	private passed = 0; // skipped since the last onsettled
 	private login = '';
 	private conflict: ConflictChoice = 'skip';
 
@@ -100,10 +105,11 @@ export class UploadManager {
 	stop() {
 		const saved = this.saved;
 		this.saved = 0;
+		this.passed = 0;
 		this.files = [];
 		this.speed = 0;
 		this.resumeWith(new AbortController());
-		if (saved) this.onsettled?.(saved, 0);
+		if (saved) this.onsettled?.(saved, 0, 0);
 	}
 
 	private resumeWith(next: AbortController) {
@@ -124,10 +130,11 @@ export class UploadManager {
 			if (!f) break;
 			f.state = 'sending';
 			try {
-				await this.send(f);
+				const skipped = await this.send(f);
 				f.sent = 1;
-				f.state = 'done';
-				this.saved++;
+				f.state = skipped ? 'skipped' : 'done';
+				if (skipped) this.passed++;
+				else this.saved++;
 			} catch (e) {
 				if (e instanceof Stopped) continue;
 				f.state = 'failed';
@@ -136,10 +143,11 @@ export class UploadManager {
 		}
 		this.running = false;
 		this.speed = 0;
-		const { saved, failed } = this;
+		const { saved, failed, passed } = this;
 		this.saved = 0;
+		this.passed = 0;
 		if (!failed) this.files = [];
-		if (saved || failed) this.onsettled?.(saved, failed);
+		if (saved || failed || passed) this.onsettled?.(saved, failed, passed);
 	}
 
 	/** Whether `f` still belongs to the upload on screen. */
@@ -147,12 +155,14 @@ export class UploadManager {
 		if (!this.files.includes(f)) throw new Stopped();
 	}
 
-	private async send(f: UploadFile) {
+	/** Resolves to whether the server skipped it because the name was taken. */
+	private async send(f: UploadFile): Promise<boolean> {
 		const { file, name } = f;
 		const { dest } = this;
 		const uploadId = uuid();
 		const events = new EventSource(`/cloud/files/upload-progress?id=${uploadId}`);
 		let heard = Date.now();
+		let skipped = false;
 		let settle: (problem: string) => void;
 		const saved = new Promise<string>((r) => (settle = r));
 		events.onmessage = (e) => {
@@ -162,6 +172,7 @@ export class UploadManager {
 			else {
 				// closed here, or EventSource would connect again and replay everything
 				events.close();
+				skipped = event.type === 'complete' && !!event.skipped;
 				settle(event.type === 'error' ? 'It could not be saved' : '');
 			}
 		};
@@ -211,6 +222,7 @@ export class UploadManager {
 			clearInterval(silent);
 			this.check(f);
 			if (problem) throw new Error(problem);
+			return skipped;
 		} finally {
 			events.close();
 		}

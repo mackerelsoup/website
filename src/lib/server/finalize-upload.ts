@@ -48,7 +48,7 @@ export async function skipExisting(t: ChunkTransfer, ctx: FinalizeCtx): Promise<
 	if (!claimFinalize(t)) return true;
 	await markDone(t);
 	if (ctx.fileIndex === ctx.totalFiles - 1) {
-		emitUploadEvent(ctx.uploadId, { type: 'complete' });
+		emitUploadEvent(ctx.uploadId, { type: 'complete', skipped: true });
 	}
 	return true;
 }
@@ -82,6 +82,7 @@ export async function finalizeFile(t: ChunkTransfer, ctx: FinalizeCtx): Promise<
 			}
 		};
 
+		let skipped = false;
 		if (t.conflict === 'keep-both') {
 			const taken = await existingNames(parentDir);
 			for (;;) {
@@ -101,7 +102,7 @@ export async function finalizeFile(t: ChunkTransfer, ctx: FinalizeCtx): Promise<
 			}
 		} else {
 			// only an explicit overwrite may replace a file; false here means skip
-			await writeFileStream(
+			skipped = !(await writeFileStream(
 				WEBDAV_URL,
 				WEBDAV_USERNAME,
 				WEBDAV_PASSWORD,
@@ -109,13 +110,13 @@ export async function finalizeFile(t: ChunkTransfer, ctx: FinalizeCtx): Promise<
 				streamChunksInOrder(t),
 				progress,
 				t.conflict === 'overwrite'
-			);
+			));
 		}
 
 		await markDone(t); // frees chunk files but keeps the record for late duplicates
 
 		if (ctx.fileIndex === ctx.totalFiles - 1) {
-			emitUploadEvent(ctx.uploadId, { type: 'complete' });
+			emitUploadEvent(ctx.uploadId, skipped ? { type: 'complete', skipped } : { type: 'complete' });
 		}
 	} catch (e) {
 		t.finalizing = false; // release so a genuine retry could try again

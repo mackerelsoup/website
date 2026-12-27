@@ -212,9 +212,12 @@
 	}
 
 	$effect(() => {
-		const settled = (saved: number, failed: number) => {
-			if (!failed) files.tell(`Uploaded ${saved} ${saved === 1 ? 'file' : 'files'}`);
-			if (saved) files.refresh();
+		const settled = (saved: number, failed: number, skipped: number) => {
+			const done = saved
+				? `Uploaded ${saved} ${saved === 1 ? 'file' : 'files'}`
+				: 'Nothing uploaded';
+			if (!failed) files.tell(skipped ? `${done}, skipped ${skipped}` : done);
+			if (saved || skipped) files.refresh();
 		};
 		uploads.onsettled = settled;
 		return () => {

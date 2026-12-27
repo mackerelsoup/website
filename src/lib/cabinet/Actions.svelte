@@ -180,8 +180,7 @@
 				{#if !shown.length}<p class="soft">No folder matches.</p>{/if}
 			{:else}
 				<p>
-					{#if ask.clashes.length === 1}“{nameOf(ask.clashes[0])}” already exists in this
-						folder.
+					{#if ask.clashes.length === 1}“{nameOf(ask.clashes[0])}” already exists in this folder.
 					{:else}{ask.clashes.length} files already exist in this folder.{/if}
 				</p>
 				<p class="soft">Choose what to do with the files you are adding.</p>
@@ -191,11 +190,11 @@
 				{#if ask.kind === 'upload'}
 					<button type="button" class="plain" onclick={() => dialog.close()}>Cancel</button>
 					<button type="button" class="plain" onclick={() => chooseUpload('skip')}>Skip</button>
-					<button type="button" class="plain" onclick={() => chooseUpload('keep-both')}
-						>Keep both</button
-					>
-					<button type="button" class="go" onclick={() => chooseUpload('overwrite')}
+					<button type="button" class="plain" onclick={() => chooseUpload('overwrite')}
 						>Overwrite</button
+					>
+					<button type="button" class="go" onclick={() => chooseUpload('keep-both')}
+						>Keep both</button
 					>
 				{:else}
 					<button type="button" class="plain" onclick={() => dialog.close()}>Cancel</button>
