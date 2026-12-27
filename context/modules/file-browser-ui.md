@@ -33,7 +33,7 @@ Server: [tree.ts](../../src/lib/server/tree.ts) (tested) walks folders for [api/
 - **Panel:** one click opens; Select mode ticks. On a phone a tap on a file opens its menu.
 - **Ticks** stay while moving between folders and between cabinet and list. Going to or from `/cloud` clears them.
 - **Search** covers everything below the folder on screen: 250ms after typing, at most 150 results or 15s, and it stops when more is typed.
-- **Counts** fill in after the list, for the first 200 folders. Totals of everything below a folder are only asked for the selected cabinet, a selection of several, and before a delete.
+- **Counts** fill in after the list, for the first 200 folders. Totals of everything below a folder are only asked for the selected cabinet, a selection of several, and before a delete. The delete box leaves the text blank for half a second while counting, then says "Counting…", so a quick answer never replaces other words.
 - **Going somewhere** uses `Files.go`, which preloads first: if the server is unreachable the list stays with "Offline. List from …", and any other failure is a message.
 - **Uploads:** every picker goes through `Actions.svelte`. It pre-checks the batch's target names once; clashes prompt once per batch with Overwrite, Skip and Keep both, and no clashes starts without a prompt.
 - **Storage down when `/cloud` first loads** shows the AV-1 scene ([Scene.svelte](../../src/routes/cloud/components/Scene.svelte)), imported lazily because its styles are global.
