@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
+import type { ConflictChoice } from '../upload-conflict'
 
 const ROOT = join(tmpdir(), 'cloud-uploads')
 
@@ -16,6 +17,7 @@ export interface ChunkTransfer {
 	totalChunks: number
 	createdAt: number
 	dir: string
+	conflict: ConflictChoice // what to do when the target name already exists
 	finalizing: boolean   // claimed by the first finalize attempt
 	done: boolean         // file written to WebDAV; chunk dir already removed
 }
@@ -42,6 +44,7 @@ export async function createChunkTransfer(meta: {
 	filename: string
 	size: number
 	totalChunks: number
+	conflict: ConflictChoice
 }): Promise<ChunkTransfer | null> {
 	const existing = transfers.get(meta.transferId)
 	if (existing) {

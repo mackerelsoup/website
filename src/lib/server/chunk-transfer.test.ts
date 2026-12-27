@@ -12,6 +12,7 @@ const meta = (over: Partial<Meta> = {}): Meta => ({
 	filename: 'a.txt',
 	size: 10,
 	totalChunks: 1,
+	conflict: 'skip',
 	...over
 });
 

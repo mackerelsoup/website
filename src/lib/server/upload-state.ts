@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 
 export type UploadEvent =
 	| { type: 'saving'; filename: string; written: number; total: number }
-	| { type: 'complete' }
+	| { type: 'complete'; skipped?: boolean } // skipped: the name was taken, nothing was written
 	| { type: 'error'; message: string }
 
 export interface UploadSession {

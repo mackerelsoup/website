@@ -27,8 +27,8 @@ export async function readFileStream(
 
 export async function writeFileStream(
   url: string, username: string, password: string, path: string, content: Readable,
-  onProgress?: (bytesWritten: number) => void
-): Promise<void> {
+  onProgress?: (bytesWritten: number) => void, overwrite = true
+): Promise<boolean> {
   const client = getClient(url, username, password);
   let uploadStream: Readable = content;
   let pipelineDone: Promise<void> | undefined;
@@ -46,8 +46,28 @@ export async function writeFileStream(
     uploadStream = tracker;
   }
 
-  const putDone = client.putFileContents(path, uploadStream, { overwrite: true });
-  await (pipelineDone ? Promise.all([putDone, pipelineDone]) : putDone);
+  try {
+    const putDone = client.putFileContents(path, uploadStream, { overwrite });
+    if (!pipelineDone) {
+      const wrote = await putDone;
+      if (!wrote) content.destroy();
+      return wrote;
+    }
+    // false means storage refused an existing file (412). Stop the tracker too,
+    // or pipeline would wait forever for a body nobody reads.
+    const wrote = await putDone;
+    if (!wrote) {
+      uploadStream.destroy();
+      await pipelineDone.catch(() => {});
+      return false;
+    }
+    await pipelineDone;
+    return true;
+  } catch (e) {
+    uploadStream.destroy();
+    if (pipelineDone) await pipelineDone.catch(() => {});
+    throw e;
+  }
 }
 
 export async function deleteItem(url: string, username: string, password: string, path: string, isDirectory = false): Promise<void> {

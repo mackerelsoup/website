@@ -15,12 +15,18 @@
 	const title = $derived(
 		uploads.left
 			? `${uploads.paused ? 'Paused' : 'Uploading'} ${Math.min(total, total - uploads.left + 1)} of ${total} to ${nameOf(uploads.dest)}`
-			: `${total - uploads.failed} uploaded, ${uploads.failed} failed`
+			: `${total - uploads.failed - uploads.skipped} uploaded, ${uploads.skipped ? `${uploads.skipped} skipped, ` : ''}${uploads.failed} failed`
 	);
 	const stateOf = (f: UploadFile) =>
 		f.state === 'sending'
 			? `${Math.round(f.sent * 100)}%`
-			: { waiting: 'Waiting', saving: 'Saving', done: 'Done', failed: 'Failed' }[f.state];
+			: {
+					waiting: 'Waiting',
+					saving: 'Saving',
+					done: 'Done',
+					skipped: 'Skipped',
+					failed: 'Failed'
+				}[f.state];
 </script>
 
 <div class="up" class:wide={pop}>
@@ -52,7 +58,7 @@
 				</li>
 			{/if}
 			{#each uploads.files as f, i (i)}
-				<li class:soft={f.state === 'done'}>
+				<li class:soft={f.state === 'done' || f.state === 'skipped'}>
 					<span class="cut" title={f.name}>{f.name}</span>
 					{#if f.state === 'failed'}
 						<button
