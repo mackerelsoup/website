@@ -1,17 +1,17 @@
 # Graph Report - zt  (2026-12-27)
 
 ## Corpus Check
-- 137 files · ~65,052 words
+- 137 files · ~65,099 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 4, .scss 3, .woff2 3)
 
 ## Summary
-- 1292 nodes · 2590 edges · 92 communities (80 shown, 12 thin omitted)
+- 1292 nodes · 2590 edges · 93 communities (81 shown, 12 thin omitted)
 - Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 228 edges (avg confidence: 0.94)
 - Token cost: 143,028 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `56be4511`
+- Built from commit: `f18cd99b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -108,6 +108,7 @@
 - drawerItem
 - @sveltejs/adapter-node
 - @sveltejs/vite-plugin-svelte
+- accessOf
 
 ## God Nodes (most connected - your core abstractions)
 1. `Files` - 37 edges
@@ -119,28 +120,28 @@
 7. `finalizeFile()` - 17 edges
 8. `env` - 16 edges
 9. `@sveltejs/kit` - 16 edges
-10. `prepareDownload()` - 15 edges
+10. `UploadManager` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Decisions` --references--> `view()`  [INFERRED]
   context/decisions.md → src/lib/server/download.ts
-- `Config and docs` --references--> `getAccessLevel()`  [INFERRED]
-  context/open-questions.md → src/lib/server/permissions.ts
 - `Resolved (registered Folder renames, issue #28, 2026-12-06)` --references--> `validateRenameAllowed()`  [INFERRED]
   context/open-questions.md → src/lib/server/rename-guard.ts
+- `Config and docs` --references--> `getAccessLevel()`  [INFERRED]
+  context/open-questions.md → src/lib/server/permissions.ts
 - `In-memory state (per Node process, lost on restart)` --references--> `totalChunks()`  [INFERRED]
   context/_raw/server.md → src/lib/upload-constants.ts
-- `Resolved (file browser actions, issue #29, 2026-12-06)` --references--> `deleteManyItems()`  [INFERRED]
-  context/open-questions.md → src/lib/server/bulk-delete.ts
+- `Which layout` --references--> `folderHref()`  [INFERRED]
+  context/modules/file-browser-ui.md → src/lib/cabinet/model.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (92 total, 12 thin omitted)
+## Communities (93 total, 12 thin omitted)
 
 ### Community 0 - "Files"
-Cohesion: 0.13
-Nodes (27): Code patterns, Behavior, Files, Gotchas, Permissions, Resolved (path security fixes, 2026-12-04), 6. Conventions and patterns, Load and action shapes (+19 more)
+Cohesion: 0.16
+Nodes (20): Code patterns, Files, Resolved (path security fixes, 2026-12-04), 6. Conventions and patterns, Load and action shapes, `src/lib/server`, approveFolderRequest(), hasRawSeparator() (+12 more)
 
 ### Community 1 - "Grant"
 Cohesion: 0.18
@@ -239,8 +240,8 @@ Cohesion: 0.02
 Nodes (85): /_blob/000ae11193e0aced549973263530abbe, /_blob/00f076430ddc242544e50173caf6f38b, /_blob/01296575275c75abd46b337e38220739, /_blob/039c6d522a7456efa57d90db7b4ac3c1, /_blob/0dbeeaeb67f9c8782162a88f2be3fa40, /_blob/0e2c792089369d515615ad86f11e85a7, /_blob/0e594116698c5071bd6b17da6c0b7775, /_blob/110156a6ae49b60de4806fdb1cbc40ba (+77 more)
 
 ### Community 20 - "Open questions, risks, contradictions"
-Cohesion: 0.20
-Nodes (10): Admin and grants, Config and docs, Dead code and unused exports, Open questions, risks, contradictions, Resolved (file browser actions, issue #29, 2026-12-06), Resolved (registered Folder renames, issue #28, 2026-12-06), Resolved (upload progress stream, issue #23, 2026-12-06), Suspected bugs and risks (+2 more)
+Cohesion: 0.29
+Nodes (7): Admin and grants, Config and docs, Dead code and unused exports, Open questions, risks, contradictions, Resolved (file browser actions, issue #29, 2026-12-06), Resolved (registered Folder renames, issue #28, 2026-12-06), Resolved (upload progress stream, issue #23, 2026-12-06)
 
 ### Community 21 - "Cabinet.svelte"
 Cohesion: 0.05
@@ -264,7 +265,7 @@ Nodes (31): Files, Gotchas, Jobs and credentials, Repo setup (owner, before the 
 
 ### Community 27 - "opencode.json"
 Cohesion: 0.20
-Nodes (10): x-test-1, apiKey, baseURL, provider, soclaas, models, name, npm (+2 more)
+Nodes (10): name, deepseek-v4.1-flash, apiKey, baseURL, provider, soclaas, models, name (+2 more)
 
 ### Community 28 - "with"
 Cohesion: 0.23
@@ -318,12 +319,12 @@ Cohesion: 0.29
 Nodes (7): review, verdict, if, needs, outputs, runs-on, timeout-minutes
 
 ### Community 44 - "permissions.ts"
-Cohesion: 0.24
-Nodes (12): drizzle-orm, client, db, folder, folderPermission, folderRequest, Executor, listPermissions() (+4 more)
+Cohesion: 0.20
+Nodes (15): Suspected bugs and risks, drizzle-orm, client, db, folder, folderPermission, folderRequest, denyFolderRequest() (+7 more)
 
 ### Community 45 - "download/+server.ts"
-Cohesion: 0.20
-Nodes (12): Request flow, RFC-5987, ACCESS_RANK, LoadedGrant, pathCovers(), resolveAccessLevel(), isSafePath(), loadGrants() (+4 more)
+Cohesion: 0.16
+Nodes (15): Request flow, Behavior, Gotchas, Permissions, RFC-5987, ACCESS_RANK, LoadedGrant, pathCovers() (+7 more)
 
 ### Community 46 - "Files"
 Cohesion: 0.24
@@ -338,8 +339,8 @@ Cohesion: 0.15
 Nodes (13): Change, Edit, Place, Sheet, Spot, View, Holds, dirs (+5 more)
 
 ### Community 49 - "cabinet-access.ts"
-Cohesion: 0.14
-Nodes (15): @sveltejs/kit, Access, accessOf(), level(), diskUse(), grantsOf, list(), openFolder() (+7 more)
+Cohesion: 0.15
+Nodes (16): @sveltejs/kit, Access, diskUse(), grantsOf, list(), openFolder(), requireAccess(), folderRequestState() (+8 more)
 
 ### Community 50 - "opencode.json"
 Cohesion: 0.22
@@ -486,6 +487,10 @@ Nodes (4): back(), flick(), focusFolder(), onkeydown()
 Cohesion: 0.67
 Nodes (3): drawerItem(), isDrawerPicked(), pickDrawer()
 
+### Community 92 - "accessOf"
+Cohesion: 0.60
+Nodes (3): accessOf(), level(), GET()
+
 ## Knowledge Gaps
 - **12 isolated node(s):** `RFC-5987`, `Access Level`, `Folder`, `Personal Folder`, `Protected Root` (+7 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 611 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
@@ -495,16 +500,16 @@ Nodes (3): drawerItem(), isDrawerPicked(), pickDrawer()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `jobs` connect `soclaas-round.yml` to `publish`, `check`, `finish`, `code`, `review`?**
-  _High betweenness centrality (0.109) - this node is a cross-community bridge._
+  _High betweenness centrality (0.101) - this node is a cross-community bridge._
 - **Are the 12 inferred relationships involving `getAccessLevel()` (e.g. with `Code patterns` and `Business rules`) actually correct?**
   _`getAccessLevel()` has 12 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-5987`, `Access Level`, `Folder` to the rest of the system?**
   _12 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Files` be split into smaller, more focused modules?**
-  _Cohesion score 0.13076923076923078 - nodes in this community are weakly interconnected._
-- **Why does `jobs` connect `jobs` to `soclaas.yml`, `round3`, `round2`, `next`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
-- **Are the 23 inferred relationships involving `Exported library functions` (e.g. with `claimFinalize()` and `cleanupStaleTransfers()`) actually correct?**
-  _`Exported library functions` has 23 INFERRED edges - model-reasoned connections that need verification._
 - **Should `UploadLine.svelte` be split into smaller, more focused modules?**
   _Cohesion score 0.13970588235294118 - nodes in this community are weakly interconnected._
+- **Why does `jobs` connect `jobs` to `soclaas.yml`, `round3`, `round2`, `next`?**
+  _High betweenness centrality (0.053) - this node is a cross-community bridge._
+- **Are the 23 inferred relationships involving `Exported library functions` (e.g. with `claimFinalize()` and `cleanupStaleTransfers()`) actually correct?**
+  _`Exported library functions` has 23 INFERRED edges - model-reasoned connections that need verification._
+- **Should `model.test.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.08571428571428572 - nodes in this community are weakly interconnected._
