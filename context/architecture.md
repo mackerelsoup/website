@@ -39,7 +39,7 @@ Required level per caller (from code): `/cloud/files` load: any. `rename`, `dele
 
 ## Upload pipeline (end to end)
 
-1. Client opens an EventSource on upload-progress with a per-batch `uploadId` (server creates the session on demand).
+1. Client opens an EventSource on upload-progress with a per-batch `uploadId` (server creates the session on demand and binds the caller's login; another login, on the stream or on init, gets 403).
 2. Per file the client computes a deterministic `transferId` (SHA-256 of dest, name, size, mtime) and POSTs init. Server validates `transferId` and the path, checks `edit` on `destPath`, registers the transfer (409 if the id already belongs to another destination or filename), and returns already-received chunk indices or `done`.
 3. Client PUTs missing 5 MiB chunks sequentially (3 attempts each). Chunks are written to `<tmpdir>/cloud-uploads/<transferId>/chunk.<n>`; access is re-checked on the stored `destPath`.
 4. When all chunks are present (checked on chunk PUT, and on init for resume) one caller wins `claimFinalize`; `finalizeFile` streams chunks in order into a WebDAV PUT (overwrite true), emitting throttled `saving` SSE events. On success `markDone` deletes the chunk dir and keeps a tombstone. `complete` is emitted when `fileIndex === totalFiles - 1`.
@@ -52,7 +52,7 @@ Detail: [upload-pipeline.md](modules/upload-pipeline.md).
 | State | File | On restart |
 |---|---|---|
 | `transfers` map | [chunk-transfer.ts](../src/lib/server/chunk-transfer.ts) | Lost; chunk files stay in tmpdir as orphans; client re-inits and re-sends |
-| `uploads` (SSE sessions) | [upload-state.ts](../src/lib/server/upload-state.ts) | Lost; open SSE streams die and the client never gets `complete` |
+| `uploads` (SSE sessions, login-bound) | [upload-state.ts](../src/lib/server/upload-state.ts) | Lost; open SSE streams die and the client never gets `complete` |
 | disk cache and timer | [disk-space.ts](../src/lib/server/disk-space.ts) | Re-primed at boot |
 | `cachedToken` | [hooks.server.ts](../src/hooks.server.ts) | Unused |
 | WebDAV auth header | [cloud/file/+server.ts](../src/routes/cloud/file/+server.ts) | Rebuilt at module load |

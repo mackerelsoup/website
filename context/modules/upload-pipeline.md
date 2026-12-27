@@ -6,7 +6,7 @@
 
 Server:
 - [init](../../src/routes/cloud/files/upload/init/+server.ts) (POST), [chunk](../../src/routes/cloud/files/upload/chunk/+server.ts) (PUT), [upload-progress](../../src/routes/cloud/files/upload-progress/+server.ts) (GET, SSE)
-- [chunk-transfer.ts](../../src/lib/server/chunk-transfer.ts), [finalize-upload.ts](../../src/lib/server/finalize-upload.ts), [upload-state.ts](../../src/lib/server/upload-state.ts), [safe-path.ts](../../src/lib/server/safe-path.ts)
+- [chunk-transfer.ts](../../src/lib/server/chunk-transfer.ts), [finalize-upload.ts](../../src/lib/server/finalize-upload.ts), [upload-state.ts](../../src/lib/server/upload-state.ts), [upload-progress.ts](../../src/lib/server/upload-progress.ts), [safe-path.ts](../../src/lib/server/safe-path.ts)
 
 Client and shared:
 - [upload-constants.ts](../../src/lib/upload-constants.ts) - `CHUNK_SIZE` (5 MiB, "keep server in sync"), `computeTransferId`, `totalChunks`.
@@ -16,7 +16,7 @@ Client and shared:
 
 - Init body: `uploadId, transferId, destPath, filename, size, totalChunks, fileIndex, totalFiles`. Response `{ received[], done }`. 400 invalid `transferId` (hex, 8 to 64 chars) or path; 403 unless `edit` on `destPath`; 409 if the `transferId` belongs to another dest or filename. Other fields unvalidated.
 - Chunk query: `transferId, uploadId, index, fileIndex, totalFiles`; body raw bytes. 400 / 404 / 403 as appropriate; 200 `{ index, finalized }`.
-- SSE events: `saving {filename, written, total}`, `complete`, `error {message}`. Replays history then streams live; closes on complete or error. No auth on the session id.
+- SSE events: `saving {filename, written, total}`, `complete`, `error {message}`. The session binds the login that first created it (stream or init, whichever comes first); any other login gets 403 on the stream and on init. Replays the bounded history then streams live; closes on complete or error; `cancel` removes the emitter listener when the client disconnects.
 
 ## Behavior
 
@@ -24,10 +24,11 @@ Client and shared:
 - Chunks are never assembled into one file; they stream in order to WebDAV (`assemble` is unused).
 - `claimFinalize` is a synchronous flag giving exactly-once finalize. `finalizeFile` reports failures via SSE (no throw) and releases the claim so a retry can work. `markDone` keeps a tombstone so a retried last chunk gets `finalized: true`.
 - `resolveUploadPath` rejects filenames with empty, `.` or `..` segments or raw separators, and blocks escape from `destPath`; subpaths are allowed for folder uploads.
+- Event history is bounded: only the latest `saving` per filename plus terminal events, so its size grows with file count, not upload length.
 - Client: sequential chunks, 3 attempts with 500 ms x attempt backoff, pause via AbortController (abort not counted as failure), speed EMA 0.7/0.3. It must close the EventSource on `complete`/`error`, or the native reconnect replays history. `uploadId` uses `crypto.randomUUID` with a Math.random fallback for plain-http origins.
 
 ## Gotchas
 
 - `complete` fires only for `fileIndex === totalFiles - 1`; relies on the client finishing files in order.
 - Uploads overwrite existing files silently.
-- Risks (transfer collision, unauthenticated SSE, unbounded event log, listener leak): [open-questions.md](../open-questions.md).
+- Risks (transfer collision): [open-questions.md](../open-questions.md).
