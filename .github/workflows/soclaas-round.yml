@@ -92,7 +92,7 @@ jobs:
         env:
           SOCLAAS_API_KEY: ${{ secrets.SOCLAAS_API_KEY }}
           OPENCODE_CONFIG: ${{ github.workspace }}/main/scripts/soclaas/opencode.json
-        run: opencode run --model soclaas/x-test-1 "$(cat "$RUNNER_TEMP/prompt.md")"
+        run: opencode run --model soclaas/deepseek-v4.1-flash "$(cat "$RUNNER_TEMP/prompt.md")"
       # The key check runs here, before the patch leaves this job.
       - id: result
         if: always()

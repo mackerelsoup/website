@@ -10,9 +10,9 @@
 				"baseURL": "https://soclaas-api.comp.nus.edu.sg/v1",
 				"apiKey": "{env:SOCLAAS_API_KEY}"
 			},
-			"models": { "x-test-1": { "name": "x-test-1" } }
+			"models": { "deepseek-v4.1-flash": { "name": "deepseek-v4.1-flash" } }
 		}
 	},
-	"model": "soclaas/x-test-1",
+	"model": "soclaas/deepseek-v4.1-flash",
 	"permission": { "edit": "allow", "bash": "allow", "webfetch": "deny" }
 }
