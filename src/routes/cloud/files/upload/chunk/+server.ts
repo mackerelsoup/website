@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types'
-import { getTransfer, writeChunk, isComplete } from '$lib/server/chunk-transfer'
+import { getTransfer, canWriteChunk, writeChunk, isComplete } from '$lib/server/chunk-transfer'
 import { finalizeFile } from '$lib/server/finalize-upload'
 import { getAccessLevel } from '$lib/server/permissions'
 
@@ -16,6 +16,11 @@ export const PUT: RequestHandler = async ({ request, url, locals }) => {
 
 	const transfer = getTransfer(transferId)
 	if (!transfer) return new Response('Unknown transfer', { status: 404 })
+
+	// only the login that started the transfer may push chunks into it
+	if (!canWriteChunk(transfer, locals.tailscaleIdentity?.login)) {
+		return new Response('Not your transfer', { status: 403 })
+	}
 
 	// defense in depth: /upload/init already checked destPath access when the transfer
 	// was created, but re-check here too since a transferId can be reused across requests.
