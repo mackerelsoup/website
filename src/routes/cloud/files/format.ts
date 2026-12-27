@@ -1,4 +1,4 @@
-/** Pure display helpers for the Miller-columns file browser. */
+/** Pure display helpers for the file pages. */
 
 export function formatBytes(bytes: number): string {
 	if (bytes < 1024) return `${bytes} B`;
@@ -14,7 +14,7 @@ export function formatBytes(bytes: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** `2h ago` for the last 24h, `Mon DD` otherwise. `now` is injectable for tests. */
+/** `2h ago` for the last 24h, `Dec 3` otherwise. `now` is injectable for tests. */
 export function formatModified(lastmod: string, now = Date.now()): string {
 	const t = new Date(lastmod).getTime();
 	if (Number.isNaN(t)) return '—';
@@ -23,20 +23,7 @@ export function formatModified(lastmod: string, now = Date.now()): string {
 	if (diff >= 0 && diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
 	if (diff >= 0 && diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
 	const d = new Date(t);
-	return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/** Strips the last path segment. */
-export function parentPath(path: string): string {
-	const parts = path.replace(/\/$/, '').split('/');
-	parts.pop();
-	return parts.join('/') || '/';
-}
-
-/** Splits a `width`-cell bar into filled/empty runs, e.g. for `▕████░░░░▏`. */
-export function barCells(percent: number, width: number): { filled: number; empty: number } {
-	const filled = Math.max(0, Math.min(width, Math.round((percent / 100) * width)));
-	return { filled, empty: width - filled };
+	return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
 export function formatDuration(seconds: number): string {

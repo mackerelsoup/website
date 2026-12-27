@@ -99,7 +99,7 @@ function withZip64End(zip: ReadableStream<Uint8Array>, entryCount: number) {
 }
 
 /**
- * Turn selected paths (all from one directory, untrusted) into a download, or a refusal naming the
+ * Turn selected paths (untrusted, possibly from several directories) into a download, or a refusal naming the
  * selected items responsible. Every entry, including directory contents, must pass `canView`,
  * because Grants and the built-in Protected Root view do not cascade. Nothing is read from
  * storage until `stream` is consumed.
@@ -109,15 +109,26 @@ export async function prepareDownload(
 	storage: Storage,
 	canView: (path: string) => Promise<boolean>
 ): Promise<Download> {
-	const selection = [...new Set(paths)];
+	const unique = [...new Set(paths)];
+	// something inside another selected folder comes along with that folder
+	const selection = unique.filter((p) => !unique.some((q) => p.startsWith(`${q}/`)));
 	const unsafe = selection.filter((p) => !isSelectable(p));
 	if (unsafe.length) return { ok: false, refused: unsafe };
 
-	const dir = selection[0].slice(0, selection[0].lastIndexOf('/')) || '/';
-	// Types come from storage, never the client. Listed at most once, and only after an access check.
-	let listing: Promise<Map<string, Entry>> | undefined;
+	const parent = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
+	// the deepest directory holding the whole selection; names in the zip start below it
+	let dir = parent(selection[0]);
+	while (dir !== '/' && !selection.every((p) => p.startsWith(`${dir}/`))) dir = parent(dir);
+	// Types come from storage, never the client. Each directory is listed at most once, and only
+	// after an access check.
+	const listings = new Map<string, Promise<Map<string, Entry>>>();
 	const lookup = async (path: string) => {
-		listing ??= storage.list(dir).then((es) => new Map(es.map((e) => [e.filename, e])));
+		const from = parent(path);
+		let listing = listings.get(from);
+		if (!listing) {
+			listing = storage.list(from).then((es) => new Map(es.map((e) => [e.filename, e])));
+			listings.set(from, listing);
+		}
 		return (await listing).get(path);
 	};
 

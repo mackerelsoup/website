@@ -15,9 +15,10 @@ Single source of truth for agents working in this repo (`zt`): a SvelteKit file 
 | [modules/permissions.md](modules/permissions.md) | Access resolution, grants, protected roots, path validation |
 | [modules/storage-webdav.md](modules/storage-webdav.md) | WebDAV wrapper, download proxy |
 | [modules/upload-pipeline.md](modules/upload-pipeline.md) | Chunked upload server and client |
-| [modules/file-browser-ui.md](modules/file-browser-ui.md) | Miller-column browser, keyboard model, components |
+| [modules/file-browser-ui.md](modules/file-browser-ui.md) | Explorer, panel and phone layout; shared selection, search and actions |
+| [modules/file-cabinet.md](modules/file-cabinet.md) | Filing-cabinet view of a root folder |
 | [modules/admin-dashboard.md](modules/admin-dashboard.md) | `/cloud/admin` requests and grants |
-| [modules/disk-space.md](modules/disk-space.md) | `df` poller, API, DiskGauge |
+| [modules/disk-space.md](modules/disk-space.md) | `df` poller, API |
 | [modules/database.md](modules/database.md) | Drizzle schema, migration, tooling |
 | [modules/soclaas-pipeline.md](modules/soclaas-pipeline.md) | Labelled issue → agent-built, reviewed PR (GitHub Actions) |
 

@@ -10,7 +10,7 @@ Server:
 
 Client and shared:
 - [upload-constants.ts](../../src/lib/upload-constants.ts) - `CHUNK_SIZE` (5 MiB, "keep server in sync"), `computeTransferId`, `totalChunks`.
-- [upload.svelte.ts](../../src/routes/cloud/files/upload.svelte.ts) - `UploadManager` class.
+- [upload.svelte.ts](../../src/routes/cloud/files/upload.svelte.ts) - `UploadManager` class and `uploads`, the one queue for the site, so an upload carries on while moving between pages.
 
 ## Interfaces
 
@@ -20,15 +20,15 @@ Client and shared:
 
 ## Behavior
 
-- Two ids: `uploadId` (batch, SSE only) and `transferId` (per file, deterministic SHA-256 of login, dest, name, size, mtime so re-uploads resume and two users never share an id).
+- Two ids: `uploadId` (SSE only; the client uses one per file, with `totalFiles` 1, so it learns about each file) and `transferId` (per file, deterministic SHA-256 of login, dest, name, size, mtime so re-uploads resume and two users never share an id).
 - Transfers are owned by the login that started them. `createChunkTransfer` claims the map slot before its first await, so two concurrent first inits of one id end with one record and one chunk dir.
 - Chunks are never assembled into one file; they stream in order to WebDAV (`assemble` is unused).
 - `claimFinalize` is a synchronous flag giving exactly-once finalize. `finalizeFile` reports failures via SSE (no throw) and releases the claim so a retry can work. `markDone` keeps a tombstone so a retried last chunk gets `finalized: true`.
 - `resolveUploadPath` rejects filenames with empty, `.` or `..` segments or raw separators, and blocks escape from `destPath`; subpaths are allowed for folder uploads.
 - Event history is bounded: only the latest `saving` per filename plus terminal events, so its size grows with file count, not upload length.
-- Client: sequential chunks, 3 attempts with 500 ms x attempt backoff, pause via AbortController (abort not counted as failure), speed EMA 0.7/0.3. It must close the EventSource on `complete`/`error`, or the native reconnect replays history. `uploadId` uses `crypto.randomUUID` with a Math.random fallback for plain-http origins.
+- Client: files one after another, each waiting, sending, saving, done or failed. A failure stays listed with Retry and does not hold up the rest. Stop drops what is not saved; choosing the same file again resumes from the chunks the server still has. Sequential chunks, 3 attempts with 500 ms x attempt backoff, pause via AbortController (abort not counted as failure), speed EMA 0.7/0.3. It must close the EventSource on `complete`/`error`, or the native reconnect replays history. `uploadId` uses `crypto.randomUUID` with a Math.random fallback for plain-http origins.
 
 ## Gotchas
 
-- `complete` fires only for `fileIndex === totalFiles - 1`; relies on the client finishing files in order.
+- `complete` fires only for `fileIndex === totalFiles - 1`; a client that batches files must finish them in order.
 - Uploads overwrite existing files silently.

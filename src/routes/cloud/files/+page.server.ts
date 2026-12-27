@@ -1,17 +1,23 @@
 import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
-import { listDirectory, moveItem, deleteItem, exists, createDirectory,  } from '$lib/webdav';
-import { redirect, fail, isActionFailure } from '@sveltejs/kit';
+import { moveItem, deleteItem, exists, createDirectory } from '$lib/webdav';
+import { redirect, fail } from '@sveltejs/kit';
 import { getAccessLevel, loadGrants, resolveAccessLevel } from '$lib/server/permissions';
-import { isValidItemName, normalizePath, validateFolderName } from '$lib/server/path-utils';
+import {
+	isSafePath,
+	isValidItemName,
+	normalizePath,
+	validateFolderName
+} from '$lib/server/path-utils';
 import { validateRenameAllowed } from '$lib/server/rename-guard';
 import { canModify } from '$lib/server/protected-roots';
-import { visibleSiblings } from '$lib/server/siblings';
+import { canMoveInto, folderHref } from '$lib/cabinet/model';
+import { diskUse, openFolder, requireAccess } from '$lib/server/cabinet-access';
+import { folderRequestState } from '$lib/server/folder-admin';
 import { deleteManyItems } from '$lib/server/bulk-delete';
 import { db } from '$lib/server/db';
-import { folder, folderPermission, folderRequest } from '$lib/server/db/schema';
-import { and, eq } from 'drizzle-orm';
-
+import { folder, folderRequest } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 
 const WEBDAV_USERNAME: string = 'homelab';
 
@@ -34,30 +40,6 @@ function backToPath(returnPath: string): never {
 /** True if `path` has a row in `folder`, i.e. it is a registered, grantable Folder. */
 const isRegisteredFolder = async (path: string) =>
 	!!(await db.query.folder.findFirst({ where: eq(folder.path, normalizePath(path)) }));
-
-/**
- * What the Folder Request UI should show for this identity on the top-level listing:
- * 'pending' — they already asked and it's unresolved; 'eligible' — they may ask; null — neither.
- * "Has a Personal Folder" is detected as "holds any edit Grant of their own": a Personal Folder
- * is exactly the Folder its identity holds `edit` on, so an edit row with their login is the
- * only thing that can represent one.
- */
-async function folderRequestState(
-	login: string | undefined | null
-): Promise<'pending' | 'eligible' | null> {
-	if (!login) return null;
-
-	const pending = await db.query.folderRequest.findFirst({
-		where: and(eq(folderRequest.tailscaleLogin, login), eq(folderRequest.status, 'pending'))
-	});
-	if (pending) return 'pending';
-
-	const ownEditGrant = await db.query.folderPermission.findFirst({
-		where: and(eq(folderPermission.tailscaleLogin, login), eq(folderPermission.access, 'edit'))
-	});
-	return ownEditGrant ? null : 'eligible';
-}
-
 
 export const actions: Actions = {
 	/** Record a pending Folder Request. Provisioning happens on approval, not here. */
@@ -166,6 +148,79 @@ export const actions: Actions = {
 		backToPath(returnPath);
 	},
 
+	/** Move the posted items into the folder `dest`. Nothing already there is overwritten. */
+	move: async ({ request, locals }) => {
+		const form = await request.formData();
+		const paths = form.getAll('path').map(String);
+		const isDirectoryType = form.getAll('isDirectory').map(String);
+		const dest = String(form.get('dest') ?? '');
+		const login = locals.tailscaleIdentity?.login;
+
+		if (
+			!paths.length ||
+			paths.length !== isDirectoryType.length ||
+			![dest, ...paths].every((p) => isSafePath(p) && !p.endsWith('/'))
+		) {
+			return fail(400, { message: 'Invalid path' });
+		}
+		if (!paths.every((p) => canMoveInto(p, dest))) {
+			return fail(400, { message: 'An item cannot be moved into itself or where it already is' });
+		}
+		// the moves run at the same time, so storage might let one replace the other
+		const names = paths.map((p) => p.slice(p.lastIndexOf('/') + 1));
+		const twice = names.find((n, i) => names.indexOf(n) !== i);
+		if (twice) {
+			return fail(400, { message: `More than one item is called “${twice}”. Move them separately.` });
+		}
+
+		// like deleteMany: refuse the whole batch before moving any of it
+		const grants = await loadGrants(login);
+		if (resolveAccessLevel(grants, login, dest) !== 'edit') {
+			return fail(403, { message: 'You cannot change the destination folder' });
+		}
+		// grants go by path, so moving a folder would lift a view-only grant somewhere inside it
+		const holdsViewOnly = (path: string) =>
+			grants.some((g) => g.access !== 'edit' && g.folderPath.startsWith(`${path}/`));
+		if (
+			paths.some((p) => !canModify(resolveAccessLevel(grants, login, p), p) || holdsViewOnly(p))
+		) {
+			return fail(403, { message: 'You cannot move one or more of these items' });
+		}
+		// for the same reason as in rename
+		if ((await Promise.all(paths.map(isRegisteredFolder))).some(Boolean)) {
+			return fail(400, { message: 'A registered Folder cannot be moved. Ask an admin.' });
+		}
+
+		const taken: string[] = [];
+		const failed = await deleteManyItems(
+			paths,
+			isDirectoryType.map((d) => d === 'true'),
+			async (path, isDirectory) => {
+				const name = path.slice(path.lastIndexOf('/') + 1);
+				try {
+					const to = `${dest}/${name}`;
+					await moveItem(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path, to, isDirectory);
+				} catch (e) {
+					if ((e as { status?: number }).status === 412) taken.push(name);
+					else console.error('move failed', e);
+					throw e;
+				}
+			}
+		);
+		if (!failed.length) return { success: true };
+		const other = failed.filter((name) => !taken.includes(name));
+		return {
+			success: false,
+			message: [
+				`Moved ${paths.length - failed.length} of ${paths.length}.`,
+				taken.length ? `Already in that folder: ${taken.join(', ')}.` : '',
+				other.length ? `Failed: ${other.join(', ')}.` : ''
+			]
+				.filter(Boolean)
+				.join(' ')
+		};
+	},
+
   createFolder: async ({ request, locals }) => {
           const form = await request.formData();
           const parent = form.get('returnPath') as string;
@@ -194,41 +249,16 @@ export const actions: Actions = {
 
 };
 
+/** Folders without a cabinet of their own. Everything else has moved to `/cloud`. */
 export const load: PageServerLoad = async ({ url, locals }) => {
-	const path = url.searchParams.get('path') ?? '/';
-	const login = locals.tailscaleIdentity?.login;
-
-	// one grant load for the page path, the parent pane and every sibling check in it
-	const grants = await loadGrants(login);
-	const accessLevel = resolveAccessLevel(grants, login, path);
-	if (!accessLevel) {
-		denyRedirect(path);
-	}
-
-	// Only the landing listing carries the Folder Request action — asking for a Personal Folder
-	// from three directories deep makes no sense, and it keeps the extra queries off every load.
-	const requestState = path === '/' ? await folderRequestState(login) : null;
-
-	const here = { basename: path.split('/').pop() ?? '', filename: path };
-
-	// Parent pane: sibling Folders, filtered through the same access check as everything else
-	// so folder names the Grants don't cover are never sent to the client.
-	const loadSiblings = async () => {
-		if (path === '/') return [];
-		const parent = path.replace(/\/$/, '').split('/').slice(0, -1).join('/') || '/';
-		try {
-			if (!resolveAccessLevel(grants, login, parent)) return [here];
-			const entries = await listDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, parent);
-			return await visibleSiblings(entries, here, async (p) => !!resolveAccessLevel(grants, login, p));
-		} catch {
-			return [here];
-		}
+	const path = (url.searchParams.get('path') ?? '/cloud').replace(/(?<=.)\/$/, '');
+	const access = await requireAccess(locals, path);
+	const href = folderHref(path);
+	if (!href.startsWith('/cloud/files?')) redirect(302, href);
+	return {
+		path,
+		canEdit: access.level === 'edit',
+		space: diskUse(),
+		contents: await openFolder(path, false, access)
 	};
-
-	try {
-		const contents = await listDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path);
-		return { files: contents, path, accessLevel, requestState, siblings: await loadSiblings(), login };
-	} catch {
-		return { files: [], path, accessLevel, requestState, siblings: [here], error: true, login };
-	}
 };
