@@ -1,7 +1,15 @@
 import { test, expect, afterEach } from 'bun:test';
 import { rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { createChunkTransfer, getTransfer, canWriteChunk, markDone } from './chunk-transfer';
+import {
+	createChunkTransfer,
+	getTransfer,
+	canWriteChunk,
+	markDone,
+	writeChunk,
+	claimFinalize,
+	cleanupStaleTransfers
+} from './chunk-transfer';
 
 type Meta = Parameters<typeof createChunkTransfer>[0];
 
@@ -17,6 +25,7 @@ const meta = (over: Partial<Meta> = {}): Meta => ({
 });
 
 const dirs: string[] = [];
+const stale = () => Date.now() - 31 * 60 * 1000;
 afterEach(async () => {
 	while (dirs.length) await rm(dirs.pop()!, { recursive: true, force: true });
 });
@@ -75,4 +84,57 @@ test('a finished transfer keeps its owner; the same login may start over', async
 	expect(again!.done).toBe(false);
 	expect(again!.owner).toBe('alice');
 	expect(existsSync(again!.dir)).toBe(true);
+});
+
+test('a transfer started over 30 minutes ago that received a chunk recently survives cleanup', async () => {
+	const t = await createChunkTransfer(meta({ transferId: 'aa12bb34' }));
+	dirs.push(t!.dir);
+	t!.createdAt = stale();
+	t!.lastActivity = stale();
+
+	await writeChunk(t!, 0, Buffer.from('x'));
+	await cleanupStaleTransfers();
+
+	expect(getTransfer('aa12bb34')).toBe(t!);
+	expect(existsSync(t!.dir)).toBe(true);
+});
+
+test('a resume init counts as activity for cleanup', async () => {
+	const t = await createChunkTransfer(meta({ transferId: 'bb12cc34' }));
+	dirs.push(t!.dir);
+	t!.createdAt = stale();
+	t!.lastActivity = stale();
+
+	const again = await createChunkTransfer(meta({ transferId: 'bb12cc34' }));
+	await cleanupStaleTransfers();
+
+	expect(again).toBe(t!);
+	expect(getTransfer('bb12cc34')).toBe(t!);
+	expect(existsSync(t!.dir)).toBe(true);
+});
+
+test('a transfer being saved to storage survives cleanup', async () => {
+	const t = await createChunkTransfer(meta({ transferId: 'cc12dd34' }));
+	dirs.push(t!.dir);
+	t!.createdAt = stale();
+	t!.lastActivity = stale();
+	expect(claimFinalize(t!)).toBe(true);
+
+	await cleanupStaleTransfers();
+
+	expect(getTransfer('cc12dd34')).toBe(t!);
+	expect(existsSync(t!.dir)).toBe(true);
+});
+
+test('a transfer idle for over 30 minutes is removed with its chunk folder', async () => {
+	const t = await createChunkTransfer(meta({ transferId: 'dd12ee34' }));
+	dirs.push(t!.dir);
+	await writeChunk(t!, 0, Buffer.from('x'));
+	t!.lastActivity = stale();
+	expect(existsSync(t!.dir)).toBe(true);
+
+	await cleanupStaleTransfers();
+
+	expect(getTransfer('dd12ee34')).toBeUndefined();
+	expect(existsSync(t!.dir)).toBe(false);
 });

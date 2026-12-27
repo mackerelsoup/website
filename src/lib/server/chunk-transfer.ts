@@ -16,6 +16,7 @@ export interface ChunkTransfer {
 	size: number
 	totalChunks: number
 	createdAt: number
+	lastActivity: number
 	dir: string
 	conflict: ConflictChoice // what to do when the target name already exists
 	finalizing: boolean   // claimed by the first finalize attempt
@@ -49,11 +50,17 @@ export async function createChunkTransfer(meta: {
 	const existing = transfers.get(meta.transferId)
 	if (existing) {
 		if (existing.owner !== meta.owner) return null
-		if (!existing.done) return existing
+		if (!existing.done) {
+			existing.lastActivity = Date.now() // init/resume counts as activity
+			return existing
+		}
 	}
 
 	const dir = join(ROOT, meta.transferId)
-	const transfer: ChunkTransfer = { ...meta, createdAt: Date.now(), dir, finalizing: false, done: false }
+	const now = Date.now()
+	const transfer: ChunkTransfer = {
+		...meta, createdAt: now, lastActivity: now, dir, finalizing: false, done: false
+	}
 	transfers.set(meta.transferId, transfer)
 	try {
 		await mkdir(dir, { recursive: true })
@@ -91,6 +98,7 @@ export async function writeChunk(t: ChunkTransfer, index: number, data: Buffer) 
 		throw new Error(`chunk index ${index} out of range [0, ${t.totalChunks})`)
 	}
 	await writeFile(join(t.dir, `chunk.${index}`), data)
+	t.lastActivity = Date.now()
 }
 
 export async function isComplete(t: ChunkTransfer): Promise<boolean> {
@@ -136,9 +144,10 @@ export async function markDone(t: ChunkTransfer) {
 }
 
 export async function cleanupStaleTransfers() {
-	const cutoff = Date.now() - 30 * 60 * 1000 // 30 min, longer than a stalled upload
+	const cutoff = Date.now() - 30 * 60 * 1000 // 30 min since last activity
 	for (const [id, t] of transfers) {
-		if (t.createdAt < cutoff) {
+		if (t.finalizing && !t.done) continue // never drop a file being saved to storage
+		if (t.lastActivity < cutoff) {
 			transfers.delete(id)
 			await rm(t.dir, { recursive: true, force: true }).catch(() => { })
 		}

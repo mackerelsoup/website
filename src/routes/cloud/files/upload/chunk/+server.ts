@@ -1,5 +1,6 @@
 import type { RequestHandler } from './$types'
 import { getTransfer, canWriteChunk, writeChunk, isComplete } from '$lib/server/chunk-transfer'
+import { touchUploadSession } from '$lib/server/upload-state'
 import { finalizeFile } from '$lib/server/finalize-upload'
 import { getAccessLevel } from '$lib/server/permissions'
 
@@ -41,6 +42,7 @@ export const PUT: RequestHandler = async ({ request, url, locals }) => {
 	} catch (e) {
 		return new Response(String(e), { status: 400 })
 	}
+	touchUploadSession(uploadId) // keep the progress session alive during long uploads
 
 	let finalized = false
 	// the last chunk will go through this process
