@@ -1,6 +1,6 @@
 # SoCLaaS pipeline
 
-**Purpose:** turn an issue the owner labels `SoClaas-ready` into a reviewed PR. Labelled issues queue and run one at a time. A coding agent (OpenCode on SoCLaaS model `x-test-1`) builds it on `soclaas/issue-<n>`, tests and the type check run, then Claude Code reviews. Problems go back to the agent for at most three rounds. Spec: GitHub issue #20.
+**Purpose:** turn an issue the owner labels `SoClaas-ready` into a reviewed PR. Labelled issues queue and run one at a time. A coding agent (OpenCode on SoCLaaS model `deepseek-v4.1-flash`) builds it on `soclaas/issue-<n>`, tests and the type check run, then Claude Code reviews. Problems go back to the agent for at most three rounds. Spec: GitHub issue #20.
 
 ## Files
 
