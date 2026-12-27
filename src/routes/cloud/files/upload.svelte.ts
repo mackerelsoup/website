@@ -1,5 +1,6 @@
 import { computeTransferId, totalChunks, CHUNK_SIZE } from '$lib/upload-constants';
 import type { UploadEvent } from '$lib/server/upload-state';
+import { type ConflictChoice } from '$lib/upload-conflict';
 
 export type FileState = 'waiting' | 'sending' | 'saving' | 'done' | 'failed';
 
@@ -58,12 +59,14 @@ export class UploadManager {
 	private running = false;
 	private saved = 0;
 	private login = '';
+	private conflict: ConflictChoice = 'skip';
 
 	/** `login` is whoever uploads, so that two people never share an upload on the server. */
-	start(dest: string, files: File[], login: string) {
+	start(dest: string, files: File[], login: string, conflict: ConflictChoice = 'skip') {
 		if (this.left) return;
 		this.dest = dest;
 		this.login = login;
+		this.conflict = conflict;
 		this.files = files.map((file) => ({
 			name: file.webkitRelativePath || file.name,
 			sent: 0,
@@ -178,7 +181,8 @@ export class UploadManager {
 					size: file.size,
 					totalChunks: total,
 					fileIndex: 0,
-					totalFiles: 1
+					totalFiles: 1,
+					conflict: this.conflict
 				})
 			}).catch(() => null);
 			this.check(f);

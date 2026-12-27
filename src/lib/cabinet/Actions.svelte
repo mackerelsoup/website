@@ -4,6 +4,7 @@
 	import { uploads } from '../../routes/cloud/files/upload.svelte';
 	import { count, type Files, type Item } from './files.svelte';
 	import { nameOf } from './model';
+	import type { ConflictChoice } from '$lib/upload-conflict';
 
 	let {
 		files,
@@ -14,7 +15,10 @@
 		targets: (items: Item[]) => string[];
 	} = $props();
 
-	type Ask = { kind: 'rename'; item: Item } | { kind: 'move'; items: Item[]; targets: string[] };
+	type Ask =
+		| { kind: 'rename'; item: Item }
+		| { kind: 'move'; items: Item[]; targets: string[] }
+		| { kind: 'upload'; dest: string; files: File[]; clashes: string[] };
 
 	let dialog: HTMLDialogElement;
 	let ask = $state<Ask | null>(null);
@@ -46,7 +50,7 @@
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
-		if (!ask || busy) return;
+		if (!ask || busy || ask.kind === 'upload') return;
 		const typed = name.trim();
 		if (ask.kind === 'rename' && typed === nameOf(ask.item.path)) return dialog.close();
 		busy = true;
@@ -69,11 +73,39 @@
 		uploadTo = dest;
 		(folder ? folderPicker : picker).click();
 	}
-	function picked(e: Event) {
+	async function picked(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
-		if (!input.files?.length) return;
-		uploads.start(uploadTo, [...input.files], page.data.login);
+		const chosen = input.files ? [...input.files] : [];
 		input.value = '';
+		if (!chosen.length) return;
+		const dest = uploadTo;
+		const names = chosen.map((f) => f.webkitRelativePath || f.name);
+		let res: Response;
+		try {
+			res = await fetch('/cloud/files/upload/check', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ destPath: dest, filenames: names })
+			});
+		} catch {
+			return files.tell('The server could not be reached.', true);
+		}
+		if (res.status === 403) return files.tell('No permission to add files here.', true);
+		if (!res.ok) return files.tell('The server refused the upload.', true);
+		const { clashes }: { clashes: string[] } = await res.json();
+		if (!clashes.length) {
+			uploads.start(dest, chosen, page.data.login, 'skip');
+			return;
+		}
+		if (uploads.left) return files.tell('Wait for the current upload to finish.');
+		await start({ kind: 'upload', dest, files: chosen, clashes });
+	}
+
+	function chooseUpload(conflict: ConflictChoice) {
+		if (ask?.kind !== 'upload') return;
+		const { dest, files: chosen } = ask;
+		dialog.close();
+		uploads.start(dest, chosen, page.data.login, conflict);
 	}
 
 	// --- download: ask first so a refusal shows here, then let the browser save the file ---
@@ -119,7 +151,10 @@
 		<form onsubmit={submit}>
 			<h2 id="cab-ask">
 				{#if ask.kind === 'rename'}Rename “{nameOf(ask.item.path)}”
-				{:else}Move {ask.items.length === 1 ? `“${count(ask.items)}”` : count(ask.items)}{/if}
+				{:else if ask.kind === 'move'}Move {ask.items.length === 1
+						? `“${count(ask.items)}”`
+						: count(ask.items)}
+				{:else}Files already exist{/if}
 			</h2>
 			{#if ask.kind === 'rename'}
 				<label>
@@ -134,7 +169,7 @@
 						aria-describedby="cab-problem"
 					/>
 				</label>
-			{:else}
+			{:else if ask.kind === 'move'}
 				<label>
 					Find a folder
 					<input type="text" bind:value={search} autocomplete="off" spellcheck="false" />
@@ -143,16 +178,34 @@
 					{#each shown as t (t)}<option value={t}>{t}</option>{/each}
 				</select>
 				{#if !shown.length}<p class="soft">No folder matches.</p>{/if}
+			{:else}
+				<p>
+					{#if ask.clashes.length === 1}“{nameOf(ask.clashes[0])}” already exists in this
+						folder.
+					{:else}{ask.clashes.length} files already exist in this folder.{/if}
+				</p>
+				<p class="soft">Choose what to do with the files you are adding.</p>
 			{/if}
 			<p class="problem" id="cab-problem" aria-live="polite">{problem}</p>
 			<div class="ends">
-				<button type="button" class="plain" onclick={() => dialog.close()}>Cancel</button>
-				<button
-					type="submit"
-					class="go"
-					disabled={busy || (ask.kind === 'move' ? !place : !name.trim())}
-					>{ask.kind === 'move' ? 'Move here' : 'Rename'}</button
-				>
+				{#if ask.kind === 'upload'}
+					<button type="button" class="plain" onclick={() => dialog.close()}>Cancel</button>
+					<button type="button" class="plain" onclick={() => chooseUpload('skip')}>Skip</button>
+					<button type="button" class="plain" onclick={() => chooseUpload('keep-both')}
+						>Keep both</button
+					>
+					<button type="button" class="go" onclick={() => chooseUpload('overwrite')}
+						>Overwrite</button
+					>
+				{:else}
+					<button type="button" class="plain" onclick={() => dialog.close()}>Cancel</button>
+					<button
+						type="submit"
+						class="go"
+						disabled={busy || (ask.kind === 'move' ? !place : !name.trim())}
+						>{ask.kind === 'move' ? 'Move here' : 'Rename'}</button
+					>
+				{/if}
 			</div>
 		</form>
 	{/if}

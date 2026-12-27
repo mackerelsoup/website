@@ -8,7 +8,7 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 |---|---|---|
 | `returnPath` unvalidated | Only used in the redirect back to the listing, which checks access again. | [+page.server.ts](../src/routes/cloud/files/+page.server.ts) |
 | `complete` event semantics | Fires only when `fileIndex === totalFiles - 1`. The client now sends every file as its own upload of one, so this cannot misfire from our page. | [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [upload.svelte.ts](../src/routes/cloud/files/upload.svelte.ts) |
-| `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. Uploads overwrite silently. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
+| `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
 | Disk endpoint | CORS `*`; access check not confirmed from notes. | [+server.ts](../src/routes/cloud/api/disk-space/+server.ts) |
 | WebDAV URL logged | Logged on every `/cloud` load; sensitivity not inspected. | [+page.server.ts](../src/routes/cloud/+page.server.ts) |
 | Legacy NULL-login permission rows | The unique `(folder_id, tailscale_login)` index does not stop duplicates with NULL login; resolution ignores NULL-login rows entirely since issue #22 (no delete path for them except `revokeAccess`). | [schema.ts](../src/lib/server/db/schema.ts) |
@@ -57,6 +57,12 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | Init trusted `size`, `totalChunks`, `fileIndex`, `totalFiles` | 400 unless all four are non-negative integers, `fileIndex < totalFiles`, and `totalChunks == totalChunks(size)` (empty file → 1 chunk); `isValidUploadInit` in [upload-constants.ts](../src/lib/upload-constants.ts) |
 | Transfers keyed only by `transferId`; chunk endpoint did not check the caller; two concurrent first inits could both win and share the chunk dir | Transfers record the owner login: foreign init → 409, foreign chunk PUT → 403. The client hashes the login into `transferId`, and `createChunkTransfer` claims the map slot before its first await, so one record (and one chunk dir) wins |
 
+## Resolved (upload overwrite prompt, issue #26, 2026-12-27)
+
+| Was | Now |
+|---|---|
+| Uploading over an existing name replaced it silently | A pre-check lists each target folder once; the client asks once per batch (overwrite / skip / keep both), and the server enforces the stored choice with `If-None-Match: *` on every non-overwrite write |
+
 ## Admin and grants
 
 - `folder.label` is read and written by nothing. ([schema.ts](../src/lib/server/db/schema.ts))
@@ -68,7 +74,7 @@ Removed 2026-12-05: `hasAccess`, `assemble`, `webdav.readFile`, `getUploadSessio
 ## Config and docs
 
 - `GRAPHIFY_OUT=context/graphify-out` is set in `.claude/settings.json` (Claude Code sessions). Other shells must set it themselves, or graphify writes to `./graphify-out`. No git hooks: the graph is rebuilt only by running `graphify update .` explicitly (removed the post-commit hook 2026-12-05). Do not run `graphify hook install`, which would add hooks back. The global graphify skill (`/graphify` full rebuild) hardcodes `graphify-out/` paths and ignores the var.
-- WebDAV username `homelab` is hardcoded in several places: [files/download/+server.ts](../src/routes/cloud/files/download/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [folder-admin.ts](../src/lib/server/folder-admin.ts), [cabinet-access.ts](../src/lib/server/cabinet-access.ts), [files/+page.server.ts](../src/routes/cloud/files/+page.server.ts), [file/+server.ts](../src/routes/cloud/file/+server.ts). Server type undocumented.
+- WebDAV username `homelab` is hardcoded in several places: [files/download/+server.ts](../src/routes/cloud/files/download/+server.ts), [upload/check/+server.ts](../src/routes/cloud/files/upload/check/+server.ts), [finalize-upload.ts](../src/lib/server/finalize-upload.ts), [folder-admin.ts](../src/lib/server/folder-admin.ts), [cabinet-access.ts](../src/lib/server/cabinet-access.ts), [files/+page.server.ts](../src/routes/cloud/files/+page.server.ts), [file/+server.ts](../src/routes/cloud/file/+server.ts). Server type undocumented.
 - [deploy.ps1](../deploy.ps1) targets a `personal-site` directory while the package is `zt` and the repo is `website`; naming history unclear. It does not install dependencies, copy `.env` or restart.
 - Mixed indentation and merged CSS declarations in the uncommitted files page; mixed tab/space style elsewhere.
 - (`getAccessLevel` query cost was fixed in issue #33: grants load once per request.)
