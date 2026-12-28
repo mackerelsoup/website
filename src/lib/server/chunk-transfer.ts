@@ -52,6 +52,7 @@ export async function createChunkTransfer(meta: {
 		if (existing.owner !== meta.owner) return null
 		if (!existing.done) {
 			existing.lastActivity = Date.now() // init/resume counts as activity
+			await mkdir(existing.dir, { recursive: true }) // the folder may have gone missing
 			return existing
 		}
 	}

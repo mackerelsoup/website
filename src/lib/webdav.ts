@@ -2,13 +2,18 @@ import { PassThrough, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createClient, type FileStat, type WebDAVClient } from "webdav";
 
+/** Longest a small metadata request may take before it counts as hung. */
+const METADATA_TIMEOUT = 60_000;
+/** Longest a write may go without progress. Generous: storage may still be committing a large file after the last byte. */
+const WRITE_IDLE_TIMEOUT = 10 * 60_000;
+
 export function getClient(url: string, username: string, password: string): WebDAVClient {
   return createClient(url, { username, password });
 }
 
 export async function listDirectory(url: string, username: string, password: string, path: string): Promise<FileStat[]> {
   const client = getClient(url, username, password);
-  return client.getDirectoryContents(path) as Promise<FileStat[]>;
+  return client.getDirectoryContents(path, { signal: AbortSignal.timeout(METADATA_TIMEOUT) }) as Promise<FileStat[]>;
 }
 
 /** Raw byte stream of a file. Rejects if it cannot be opened; `signal` cancels the read. */
@@ -25,48 +30,43 @@ export async function readFileStream(
   return res.body;
 }
 
+/** Rejects if storage makes no progress for `idleTimeout` ms, so a hung write cannot block its caller forever. */
 export async function writeFileStream(
   url: string, username: string, password: string, path: string, content: Readable,
-  onProgress?: (bytesWritten: number) => void, overwrite = true
+  onProgress?: (bytesWritten: number) => void, overwrite = true, idleTimeout = WRITE_IDLE_TIMEOUT
 ): Promise<boolean> {
   const client = getClient(url, username, password);
-  let uploadStream: Readable = content;
-  let pipelineDone: Promise<void> | undefined;
+  const abort = new AbortController();
+  const idle = setTimeout(() => abort.abort(new Error('Write to storage stalled')), idleTimeout);
 
-  if (onProgress) {
-    const tracker = new PassThrough();
-    let written = 0;
-    tracker.on('data', (chunk: Buffer) => {
-      written += chunk.length;
-      onProgress(written);
-    });
-    // pipeline (unlike .pipe()) forwards errors from `content` to `tracker` and
-    // destroys both sides, so a read failure surfaces instead of hanging forever.
-    pipelineDone = pipeline(content, tracker);
-    uploadStream = tracker;
-  }
+  const tracker = new PassThrough();
+  let written = 0;
+  tracker.on('data', (chunk: Buffer) => {
+    idle.refresh();
+    written += chunk.length;
+    onProgress?.(written);
+  });
+  // pipeline (unlike .pipe()) forwards errors from `content` to `tracker` and
+  // destroys both sides, so a read failure surfaces instead of hanging forever.
+  const pipelineDone = pipeline(content, tracker);
 
   try {
-    const putDone = client.putFileContents(path, uploadStream, { overwrite });
-    if (!pipelineDone) {
-      const wrote = await putDone;
-      if (!wrote) content.destroy();
-      return wrote;
-    }
     // false means storage refused an existing file (412). Stop the tracker too,
     // or pipeline would wait forever for a body nobody reads.
-    const wrote = await putDone;
+    const wrote = await client.putFileContents(path, tracker, { overwrite, signal: abort.signal });
     if (!wrote) {
-      uploadStream.destroy();
+      tracker.destroy();
       await pipelineDone.catch(() => {});
       return false;
     }
     await pipelineDone;
     return true;
   } catch (e) {
-    uploadStream.destroy();
-    if (pipelineDone) await pipelineDone.catch(() => {});
+    tracker.destroy();
+    await pipelineDone.catch(() => {});
     throw e;
+  } finally {
+    clearTimeout(idle);
   }
 }
 
@@ -106,7 +106,12 @@ export async function moveItem(url: string, username: string, password: string, 
 
 export async function createDirectory(url: string, username: string, password: string, path: string): Promise<void> {
   const client = getClient(url, username, password);
-  await client.createDirectory(path, { recursive: true });
+  const signal = AbortSignal.timeout(METADATA_TIMEOUT);
+  // the library drops the signal on its recursive stat calls, so race it as well
+  await Promise.race([
+    client.createDirectory(path, { recursive: true, signal }),
+    new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+  ]);
 }
 
 

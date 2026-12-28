@@ -113,6 +113,18 @@ test('a resume init counts as activity for cleanup', async () => {
 	expect(existsSync(t!.dir)).toBe(true);
 });
 
+test('a resume recreates a missing chunk folder', async () => {
+	const t = await createChunkTransfer(meta({ transferId: 'ee12ff34' }));
+	dirs.push(t!.dir);
+	await rm(t!.dir, { recursive: true });
+
+	const again = await createChunkTransfer(meta({ transferId: 'ee12ff34' }));
+	await writeChunk(again!, 0, Buffer.from('x'));
+
+	expect(again).toBe(t!);
+	expect(existsSync(t!.dir)).toBe(true);
+});
+
 test('a transfer being saved to storage survives cleanup', async () => {
 	const t = await createChunkTransfer(meta({ transferId: 'cc12dd34' }));
 	dirs.push(t!.dir);
