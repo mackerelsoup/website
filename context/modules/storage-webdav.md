@@ -4,6 +4,7 @@
 
 ## Files
 
+- [webdav-config.ts](../../src/lib/server/webdav-config.ts) - server-only WebDAV URL, password and constant username.
 - [webdav.ts](../../src/lib/webdav.ts) - `getClient`, `listDirectory`, `readFile`, `readFileStream(..., signal)`, `writeFileStream(..., onProgress?, overwrite?, idleTimeout?)`, `deleteItem`, `encodePath`, `moveItem`, `createDirectory`, `exists`. Every function takes `(url, username, password, ...)` explicitly.
 - [cloud/file/+server.ts](../../src/routes/cloud/file/+server.ts) - streaming download proxy.
 - [download.ts](../../src/lib/server/download.ts) (+ [test](../../src/lib/server/download.test.ts)) - `prepareDownload(paths, storage, canView)`: a download (name, stream) or a refusal naming the selected items.
@@ -21,7 +22,7 @@
 - `listDirectory` and `createDirectory` time out after 60 seconds.
 - Download proxy: needs any access; forwards `Range`, `If-None-Match`, `If-Modified-Since`; passes through 200/206/304; upstream 404 gives 404, other failures 502; sets inline disposition and `Cache-Control: private, max-age=300`; uses `encodePath` on the path.
 - Selection download: rejects traversal paths first (`isSafePath` plus encoded forms), then checks access on every entry (8 at a time) before any byte is sent; one inaccessible entry refuses everything. The items may come from several directories; names in the zip start below the deepest one they share. Item types come from their parents' listings. One file is sent as is, anything else as an uncompressed zip streamed by `client-zip` (a dev dependency, so the build bundles it). The stream opens storage on first read, errors if a read fails, and aborts the read on cancel.
-- Config: `WEBDAV_URL`, `WEBDAV_PASSWORD` (build-time). The username `homelab` is a constant duplicated in several files (see [open-questions.md](../open-questions.md)).
+- Config: `WEBDAV_URL`, `WEBDAV_PASSWORD` (build-time) and the constant username live in [webdav-config.ts](../../src/lib/server/webdav-config.ts), imported by every server module that talks to storage.
 
 ## Gotchas
 

@@ -1,4 +1,3 @@
-import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { redirect } from '@sveltejs/kit';
 import { loadGrants, resolveAccessLevel, type LoadedGrant } from '$lib/server/permissions';
 import { loadContents } from '$lib/server/cabinet-index';
@@ -6,11 +5,13 @@ import { getCachedDiskSpace } from '$lib/server/disk-space';
 import { canModify } from '$lib/server/protected-roots';
 import type { Contents } from '$lib/cabinet/model';
 import { listDirectory } from '$lib/webdav';
+import { WEBDAV_PASSWORD, WEBDAV_URL, WEBDAV_USERNAME } from '$lib/server/webdav-config';
 
 // the index and the open folder load side by side; `locals` lives as long as the request
 const grantsOf = new WeakMap<App.Locals, Promise<LoadedGrant[]>>();
 
-export const list = (path: string) => listDirectory(WEBDAV_URL, 'homelab', WEBDAV_PASSWORD, path);
+export const list = (path: string) =>
+	listDirectory(WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD, path);
 
 /** Every access question of one request, answered from a single grant load. */
 export async function accessOf(locals: App.Locals) {

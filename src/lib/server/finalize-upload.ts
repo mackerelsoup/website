@@ -1,4 +1,3 @@
-import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { createDirectory, exists, listDirectory, writeFileStream } from '$lib/webdav';
 import {
 	type ChunkTransfer,
@@ -9,8 +8,7 @@ import {
 } from '$lib/server/chunk-transfer';
 import { emitUploadEvent } from '$lib/server/upload-state';
 import { keepBothName } from '$lib/upload-conflict';
-
-const WEBDAV_USERNAME = 'homelab';
+import { WEBDAV_PASSWORD, WEBDAV_URL, WEBDAV_USERNAME } from '$lib/server/webdav-config';
 
 interface FinalizeCtx {
 	uploadId: string;

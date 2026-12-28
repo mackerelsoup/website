@@ -1,4 +1,3 @@
-import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { folder, folderPermission, folderRequest } from '$lib/server/db/schema';
@@ -6,8 +5,7 @@ import { createDirectory } from '$lib/webdav';
 import { validateFolderPath } from '$lib/server/path-utils';
 import { assertFolderProvisionAllowed } from '$lib/server/protected-roots';
 import { grantAccess } from '$lib/server/permissions';
-
-const WEBDAV_USERNAME = 'homelab';
+import { WEBDAV_PASSWORD, WEBDAV_URL, WEBDAV_USERNAME } from '$lib/server/webdav-config';
 
 /**
  * Provision a pending Folder Request at `rawPath`: WebDAV directory, Folder row, and an `edit`

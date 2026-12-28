@@ -1,10 +1,8 @@
 import type { RequestHandler } from './$types';
-import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { listDirectory } from '$lib/webdav';
 import { resolveUploadPath } from '$lib/server/safe-path';
 import { getAccessLevel } from '$lib/server/permissions';
-
-const WEBDAV_USERNAME = 'homelab';
+import { WEBDAV_PASSWORD, WEBDAV_URL, WEBDAV_USERNAME } from '$lib/server/webdav-config';
 const MAX_IN_FLIGHT = 4;
 
 async function namesIn(folder: string): Promise<Set<string>> {
