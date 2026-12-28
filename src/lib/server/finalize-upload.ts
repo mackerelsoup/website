@@ -4,6 +4,7 @@ import {
 	type ChunkTransfer,
 	claimFinalize,
 	markDone,
+	releaseFinalize,
 	streamChunksInOrder
 } from '$lib/server/chunk-transfer';
 import { emitUploadEvent } from '$lib/server/upload-state';
@@ -119,7 +120,7 @@ export async function finalizeFile(t: ChunkTransfer, ctx: FinalizeCtx): Promise<
 			emitUploadEvent(ctx.uploadId, skipped ? { type: 'complete', skipped } : { type: 'complete' });
 		}
 	} catch (e) {
-		t.finalizing = false; // release so a genuine retry could try again
+		releaseFinalize(t); // release so a genuine retry could try again
 		emitUploadEvent(ctx.uploadId, { type: 'error', message: 'failed to save file' });
 		console.error('[finalize] failed:', e);
 	}

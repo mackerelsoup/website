@@ -136,11 +136,19 @@ export function claimFinalize(t: ChunkTransfer): boolean {
 	return true
 }
 
+// release the claim after a failed save; the save ending counts as activity so a
+// retry does not race cleanup and lose the chunks.
+export function releaseFinalize(t: ChunkTransfer) {
+	t.finalizing = false
+	t.lastActivity = Date.now()
+}
+
 // mark finalized: free the chunk files from disk but KEEP a lightweight record,
 // so a retried last chunk (whose success response was lost in transit) gets
 // answered with finalized:true instead of a confusing 404.
 export async function markDone(t: ChunkTransfer) {
 	t.done = true
+	t.lastActivity = Date.now()
 	await rm(t.dir, { recursive: true, force: true }).catch(() => {})
 }
 
