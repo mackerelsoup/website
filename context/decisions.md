@@ -52,3 +52,4 @@ Only decisions stated in docs or code comments. Rationale is quoted or paraphras
 | Where the v21 design drops something that existed (Move, Copy link, image preview, keyboard keys, folder requests, pause), it stays | "The current behaviour should remain, and everything new can be added" | owner decision 2026-12-26 |
 | Root folders cannot be renamed or moved in the UI | Grants go by path | owner decision 2026-12-26 |
 | `/cloud` lists root folders the person may not open, greyed out as "No access"; everywhere below, such entries are left out | Everyone is given one folder in `/cloud`, so showing only that one makes the first screen pointless | owner decision 2026-12-27 |
+| No committed code graph (graphify, removed 2026-12-28) | Queried three times, all during setup on 2026-12-01; every branch that refreshed it conflicted. Search the code and these docs instead | owner decision 2026-12-28 |

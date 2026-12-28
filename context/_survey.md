@@ -3,7 +3,7 @@
 Snapshot taken 2026-12-01 on branch `main` (working tree had uncommitted edits to
 `src/routes/cloud/files/+page.svelte` and `components/ListPane.svelte`).
 
-Excluded: `node_modules/`, `build/`, `.svelte-kit/`, `bun.lock`, `graphify-out/`, `.env`.
+Excluded: `node_modules/`, `build/`, `.svelte-kit/`, `bun.lock`, `.env`.
 
 ## Size
 
@@ -76,9 +76,3 @@ static/                    robots.txt
 - `docs/agents/domain.md`, `docs/agents/issue-tracker.md` — agent workflow notes.
 - `CLAUDE.md` — issue tracker, domain docs pointer, branching rule.
 - `.env.example` — env var names.
-
-## graphify-out
-
-Present (`graph.json`, `GRAPH_REPORT.md`, 445 nodes / 763 edges / 34 communities). Used for this
-survey. Graphify's own corpus check notes the repo (~21k words) fits in one context window.
-God nodes: `getAccessLevel()`, `finalizeFile()`, `normalizePath()`, `UploadManager`, `getClient()`.
