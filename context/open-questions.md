@@ -11,9 +11,6 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 | `finalized: true` is optimistic | Set before the write ends and errors only surface via SSE. | [chunk](../src/routes/cloud/files/upload/chunk/+server.ts) |
 | Disk endpoint | CORS `*`; access check not confirmed from notes. | [+server.ts](../src/routes/cloud/api/disk-space/+server.ts) |
 | WebDAV URL logged | Logged on every `/cloud` load; sensitivity not inspected. | [+page.server.ts](../src/routes/cloud/+page.server.ts) |
-| Legacy NULL-login permission rows | The unique `(folder_id, tailscale_login)` index does not stop duplicates with NULL login; resolution ignores NULL-login rows entirely since issue #22 (no delete path for them except `revokeAccess`). | [schema.ts](../src/lib/server/db/schema.ts) |
-| `access` is free text | No check constraint; unknown values rank 0. | [schema.ts](../src/lib/server/db/schema.ts), [permissions.ts](../src/lib/server/permissions.ts) |
-| Admin ids | `idOf` uses `Number()` without NaN check; `denyFolderRequest` silently no-ops. | [+page.server.ts](../src/routes/cloud/admin/+page.server.ts), [folder-admin.ts](../src/lib/server/folder-admin.ts) |
 | Orphan directory | Race after `createDirectory` in approve can leave an orphan WebDAV dir (noted in docblock). | [folder-admin.ts](../src/lib/server/folder-admin.ts) |
 | Inverted j/k | j is up, k is down; intentional (see decisions). | [Explorer.svelte](../src/lib/cabinet/Explorer.svelte), [HelpOverlay.svelte](../src/lib/cabinet/HelpOverlay.svelte) |
 | Download check outlives a cancel | SvelteKit does not abort `request.signal` once a POST body has been read, so closing the tab during the access check lets the directory walk finish. File reads do stop. | [download/+server.ts](../src/routes/cloud/files/download/+server.ts) |
@@ -63,9 +60,12 @@ Reviewed with the owner 2026-12-05: every item below now has a decision in [deci
 |---|---|
 | Uploading over an existing name replaced it silently | A pre-check lists each target folder once; the client asks once per batch (overwrite / skip / keep both), and the server enforces the stored choice with `If-None-Match: *` on every non-overwrite write |
 
-## Admin and grants
+## Resolved (database integrity, issue #30, 2026-12-28)
 
-- `folder.label` is read and written by nothing. ([schema.ts](../src/lib/server/db/schema.ts))
+| Was | Now |
+|---|---|
+| `access` was free text, `tailscale_login` nullable, `folder.label` unused | CHECK, NOT NULL, dropped ([0001](../drizzle/0001_database_integrity.sql)); a live database has this only once `db:migrate` has run on it |
+| Admin ids were not checked; denying a request that was not pending did nothing silently | `parseId` and `denyFolderRequest` throw, and the dashboard shows the message |
 
 ## Dead code and unused exports
 

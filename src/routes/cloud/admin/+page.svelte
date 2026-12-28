@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 
 	let { data, form }: PageProps = $props();
@@ -14,8 +15,10 @@
 		({ cancel }) => {
 			if (confirmMessage && !confirm(confirmMessage)) return cancel();
 			pending = true;
-			return async ({ update }) => {
+			return async ({ result, update }) => {
 				try {
+					// update() reloads only on success, but a refusal often means the list is out of date
+					if (result.type === 'failure') await invalidateAll();
 					await update();
 				} finally {
 					pending = false;
@@ -70,12 +73,12 @@
 			{#each data.grants as g (g.id)}
 				<tr>
 					<td>{g.path}</td>
-					<td>{g.login ?? 'general'}</td>
+					<td>{g.login}</td>
 					<td>{g.access}</td>
 					<td>
-						<form method="POST" action="?/revoke" use:enhance={submit(`Revoke ${g.login ?? 'general'}'s ${g.access} access to ${g.path}?`)}>
+						<form method="POST" action="?/revoke" use:enhance={submit(`Revoke ${g.login}'s ${g.access} access to ${g.path}?`)}>
 							<input type="hidden" name="id" value={g.id} />
-							<button class="danger" disabled={pending} aria-label="revoke {g.login ?? 'general'} on {g.path}">revoke</button>
+							<button class="danger" disabled={pending} aria-label="revoke {g.login} on {g.path}">revoke</button>
 						</form>
 					</td>
 				</tr>

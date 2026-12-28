@@ -1,9 +1,10 @@
 import type { Actions, PageServerLoad } from './$types';
 import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
-import { folder, folderPermission, folderRequest } from '$lib/server/db/schema';
+import { folder, folderRequest } from '$lib/server/db/schema';
 import { asc, eq } from 'drizzle-orm';
 import { approveFolderRequest, denyFolderRequest } from '$lib/server/folder-admin';
+import { parseId } from '$lib/server/form-id';
 import { grantAccess, listPermissions, revokeAccess } from '$lib/server/permissions';
 import { normalizePath } from '$lib/server/path-utils';
 
@@ -27,8 +28,6 @@ export const load: PageServerLoad = async () => {
 	};
 };
 
-const idOf = (form: FormData) => Number(form.get('id'));
-
 /** Turn a thrown refusal into a form error the page can show. */
 async function attempt(fn: () => Promise<void>) {
 	try {
@@ -42,17 +41,17 @@ async function attempt(fn: () => Promise<void>) {
 export const actions: Actions = {
 	approve: async ({ request }) => {
 		const form = await request.formData();
-		return attempt(() => approveFolderRequest(idOf(form), form.get('path')));
+		return attempt(() => approveFolderRequest(parseId(form.get('id')), form.get('path')));
 	},
 
 	deny: async ({ request }) => {
 		const form = await request.formData();
-		return attempt(() => denyFolderRequest(idOf(form)));
+		return attempt(() => denyFolderRequest(parseId(form.get('id'))));
 	},
 
 	revoke: async ({ request }) => {
 		const form = await request.formData();
-		return attempt(() => revokeAccess(idOf(form)));
+		return attempt(() => revokeAccess(parseId(form.get('id'))));
 	},
 
 	grant: async ({ request }) => {
