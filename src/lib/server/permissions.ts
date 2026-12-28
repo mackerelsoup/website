@@ -14,7 +14,7 @@ export type { LoadedGrant };
 export interface FolderPermissionRow {
 	id: number;
 	folderId: number;
-	tailscaleLogin: string | null;
+	tailscaleLogin: string;
 	createdAt: Date;
 	access: string | null;
 }
@@ -22,7 +22,6 @@ export interface FolderPermissionRow {
 export interface FolderRow {
 	id: number;
 	path: string;
-	label: string;
 	createdAt: Date;
 }
 

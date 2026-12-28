@@ -1,22 +1,24 @@
 // db/schema.ts
-import { pgTable, serial, text, timestamp, unique, integer, uniqueIndex } from 'drizzle-orm/pg-core';
+import { check, pgTable, serial, text, timestamp, unique, integer, uniqueIndex } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 //Cloud feature
 export const folder = pgTable('folder', {
   id: serial('id').primaryKey(),
   path: text('path').notNull().unique(),      // normalized, e.g. '/family'
-  label: text('label'),                        // optional friendly name for the admin UI
   createdAt: timestamp('created_at').notNull().defaultNow()
 });
 
 export const folderPermission = pgTable('folder_permission', {
   id: serial('id').primaryKey(),
   folderId: integer('folder_id').notNull().references(() => folder.id, { onDelete: 'cascade' }),
-  tailscaleLogin: text('tailscale_login'),
+  tailscaleLogin: text('tailscale_login').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   access: text('access').notNull()
-}, (t) => [unique().on(t.folderId, t.tailscaleLogin)]);
+}, (t) => [
+  unique().on(t.folderId, t.tailscaleLogin),
+  check('folder_permission_access_check', sql`${t.access} IN ('view', 'edit')`)
+]);
 
 // A Folder Request: a Tailscale Identity asking for a Personal Folder under a name they chose.
 // Approval (issue #8) is what provisions the directory, Folder row and edit Grant — not this table.

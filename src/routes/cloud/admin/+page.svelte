@@ -70,12 +70,12 @@
 			{#each data.grants as g (g.id)}
 				<tr>
 					<td>{g.path}</td>
-					<td>{g.login ?? 'general'}</td>
+					<td>{g.login}</td>
 					<td>{g.access}</td>
 					<td>
-						<form method="POST" action="?/revoke" use:enhance={submit(`Revoke ${g.login ?? 'general'}'s ${g.access} access to ${g.path}?`)}>
+						<form method="POST" action="?/revoke" use:enhance={submit(`Revoke ${g.login}'s ${g.access} access to ${g.path}?`)}>
 							<input type="hidden" name="id" value={g.id} />
-							<button class="danger" disabled={pending} aria-label="revoke {g.login ?? 'general'} on {g.path}">revoke</button>
+							<button class="danger" disabled={pending} aria-label="revoke {g.login} on {g.path}">revoke</button>
 						</form>
 					</td>
 				</tr>

@@ -53,10 +53,12 @@ export async function approveFolderRequest(id: number, rawPath: unknown): Promis
 }
 
 export async function denyFolderRequest(id: number): Promise<void> {
-	await db
+	const updated = await db
 		.update(folderRequest)
 		.set({ status: 'denied' })
-		.where(and(eq(folderRequest.id, id), eq(folderRequest.status, 'pending')));
+		.where(and(eq(folderRequest.id, id), eq(folderRequest.status, 'pending')))
+		.returning({ id: folderRequest.id });
+	if (updated.length === 0) throw new Error('Request is no longer pending');
 }
 
 /**

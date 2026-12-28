@@ -9,7 +9,7 @@
 
 ## Interfaces
 
-- Load: `requests` (pending, oldest first), `folders` (sorted by path), `grants` (`id, path, login|null, access`; a missing folder shows `?`).
+- Load: `requests` (pending, oldest first), `folders` (sorted by path), `grants` (`id, path, login, access`; a missing folder shows `?`).
 - Actions: `approve (id, path)`, `deny (id)`, `revoke (id)`, `grant (path, login, access)`. Errors become `fail(400, { message })`; success returns `{ success: true }`.
 
 ## Behavior
@@ -20,4 +20,4 @@
 
 ## Gotchas
 
-- Protection rests entirely on the hook gate; actions have no separate check. `idOf` uses `Number(...)` with no NaN check.
+- Protection rests entirely on the hook gate; actions have no separate check. Ids go through `parseId` ([form-id.ts](../../src/lib/server/form-id.ts)), which refuses anything that is not a positive `serial`. Approve and deny report a request that is no longer pending; revoking an unknown id still reports success.
