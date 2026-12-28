@@ -1,54 +1,54 @@
 # Graph Report - zt  (2026-12-28)
 
 ## Corpus Check
-- 140 files · ~67,212 words
+- 140 files · ~67,355 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 4, .scss 3, .woff2 3)
 
 ## Summary
-- 1311 nodes · 2649 edges · 77 communities (68 shown, 9 thin omitted)
+- 1311 nodes · 2647 edges · 76 communities (67 shown, 9 thin omitted)
 - Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 231 edges (avg confidence: 0.94)
 - Token cost: 143,028 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1d0fdf78`
+- Built from commit: `3d4c1714`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- permissions.ts
+- files/+page.server.ts
 - Grant
 - UploadLine.svelte
-- model.test.ts
+- model.ts
 - CloudFiles.svelte
 - soclaas-queue.yml
 - Panel.svelte
-- Files
+- getAccessLevel
 - conventions.md
-- devDependencies
-- .change
+- package.json
+- soclaas.yml
 - npm Scripts
 - Postgres Compose Service
 - totalChunks
 - TypeScript Config
 - vite.config.ts
 - PreviewPane.svelte
-- package.json
+- devDependencies
 - eslint
 - manifest.json
 - Open questions, risks, contradictions
 - Cabinet.svelte
-- no-access/+page.svelte
+- hooks.server.ts
 - Root Layout & Favicon
 - chunk-transfer.ts
-- round2
+- jobs
 - decide.ts
 - opencode.json
 - with
 - Svelte Logo Asset
-- format.ts
+- round3
 - disk-space.ts
-- env
+- inputs
 - CLAUDE.md Agent Instructions
 - publish
 - SvelteKit HTML Shell (app.html)
@@ -60,37 +60,36 @@
 - Actions.svelte
 - code
 - review
-- finalize-upload.ts
-- files/+page.server.ts
+- webdav.ts
+- cabinet-access.ts
 - Files
 - upload-conflict.ts
 - Popup.svelte
-- cabinet-access.ts
-- init/+server.ts
+- cabinet-index.ts
+- Exported library functions
 - Database
-- finalize-upload.ts
+- upload-state.ts
 - Popup.svelte
 - cabinet-index.ts
 - Accordion.svelte
-- Sheet.svelte
+- UI / client-side slice
 - ref_bun_test
 - UploadManager
-- parentOf
-- eslint
+- files/+page.server.ts
+- UI / client-side slice
 - admin/+page.svelte
-- Admin dashboard
-- Codebase context
-- @eslint/js
+- permission
+- eslint-config-prettier
+- steps
 - @sveltejs/vite-plugin-svelte
 - Explorer.svelte
 - architecture.md
 - Server-side slice (hooks, $lib, server routes, config)
 - Handoff: file cabinet and explorer
 - cloud/+page.svelte
-- File cabinet
-- HelpOverlay.svelte
+- next
 - Survey (Phase 1)
-- RequestFolder.svelte
+- @sveltejs/adapter-node
 - Architecture
 - folderHref
 
@@ -102,17 +101,17 @@
 5. `finalizeFile()` - 20 edges
 6. `Files` - 19 edges
 7. `normalizePath()` - 17 edges
-8. `env` - 16 edges
-9. `UploadManager` - 16 edges
+8. `UploadManager` - 16 edges
+9. `env` - 16 edges
 10. `@sveltejs/kit` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Decisions` --references--> `view()`  [INFERRED]
-  context/decisions.md → src/lib/server/download.ts
 - `6. Conventions and patterns` --references--> `attempt()`  [INFERRED]
   context/_raw/server.md → src/routes/cloud/admin/+page.server.ts
 - `In-memory state (per Node process, lost on restart)` --references--> `totalChunks()`  [INFERRED]
   context/_raw/server.md → src/lib/upload-constants.ts
+- `Decisions` --references--> `view()`  [INFERRED]
+  context/decisions.md → src/lib/server/download.ts
 - `Business rules` --references--> `getAccessLevel()`  [INFERRED]
   context/domain.md → src/lib/server/permissions.ts
 - `Config and docs` --references--> `getAccessLevel()`  [INFERRED]
@@ -121,9 +120,9 @@
 ## Import Cycles
 - None detected.
 
-## Communities (77 total, 9 thin omitted)
+## Communities (76 total, 9 thin omitted)
 
-### Community 0 - "permissions.ts"
+### Community 0 - "files/+page.server.ts"
 Cohesion: 0.22
 Nodes (15): Suspected bugs and risks, drizzle-orm, client, db, folder, folderPermission, folderRequest, denyFolderRequest() (+7 more)
 
@@ -135,7 +134,7 @@ Nodes (11): Access Level, Admin, Folder, Folder Request, General Grant, Grant, P
 Cohesion: 0.18
 Nodes (9): { d, size = 16, width = 1.2 }, open, { pop = false }, sending, title, total, FileState, UploadFile (+1 more)
 
-### Community 3 - "model.test.ts"
+### Community 3 - "model.ts"
 Cohesion: 0.11
 Nodes (20): Gotchas, targets(), binding(), buildCabinet(), file(), byName(), canMoveInto(), flattenLabel() (+12 more)
 
@@ -151,7 +150,7 @@ Nodes (41): concurrency, cancel-in-progress, group, defaults, run, env, FINISHED
 Cohesion: 0.07
 Nodes (34): Item, Bay, Folder, whereIs(), { at }, bar, barred, counter (+26 more)
 
-### Community 7 - "Files"
+### Community 7 - "getAccessLevel"
 Cohesion: 0.34
 Nodes (14): Code patterns, Files, 6. Conventions and patterns, `src/lib/server`, approveFolderRequest(), normalizePath(), validateFolderName(), validateFolderPath() (+6 more)
 
@@ -159,11 +158,11 @@ Nodes (14): Code patterns, Files, 6. Conventions and patterns, `src/lib/server`,
 Cohesion: 0.13
 Nodes (14): gitignorePath, @eslint/compat@^2.0.2, eslint-config-prettier@^10.1.8, eslint-plugin-svelte@^3.14.0, globals@^17.3.0, @sveltejs/adapter-node@^5.5.2, typescript-eslint@^8.54.0, @eslint/compat (+6 more)
 
-### Community 9 - "devDependencies"
+### Community 9 - "package.json"
 Cohesion: 0.10
 Nodes (19): devDependencies, client-zip@2.5.1, drizzle-kit@^0.31.8, drizzle-orm@^0.45.1, prettier-plugin-tailwindcss@^0.7.2, sass-embedded@^1.98.0, svelte-check@^4.3.6, @sveltejs/kit@^2.50.2 (+11 more)
 
-### Community 10 - ".change"
+### Community 10 - "soclaas.yml"
 Cohesion: 0.21
 Nodes (5): key(), release(), itemFields(), post(), inside()
 
@@ -191,7 +190,7 @@ Nodes (6): @tailwindcss/vite@^4.1.18, vite@^7.3.1, vite-plugin-devtools-json@^1.
 Cohesion: 0.29
 Nodes (7): Conventions, Environment variable names, Scripts (package.json), Stack, Styling, Svelte 5, Testing
 
-### Community 17 - "package.json"
+### Community 17 - "devDependencies"
 Cohesion: 0.12
 Nodes (17): dependencies, html2canvas@^1.4.1, postgres@^3.4.8, prettier@^3.8.1, prettier-plugin-svelte@^3.4.1, tailwindcss@^4.1.18, @tailwindcss/typography@^0.5.19, name (+9 more)
 
@@ -215,7 +214,7 @@ Nodes (57): active, back(), base, bays, below(), byBay, camera, cancelOpening() 
 Cohesion: 0.21
 Nodes (9): canWriteChunk(), createChunkTransfer(), getTransfer(), ROOT, dirs, Meta, transfers, writeChunk() (+1 more)
 
-### Community 25 - "round2"
+### Community 25 - "jobs"
 Cohesion: 0.06
 Nodes (50): GH_TOKEN, OWNER, outputs, permissions, runs-on, steps, jobs, gate (+42 more)
 
@@ -231,7 +230,7 @@ Nodes (18): autoupdate, name, model, deepseek-v4.1-flash, apiKey, baseURL, permi
 Cohesion: 0.23
 Nodes (17): steps, steps, steps, steps, steps, continue-on-error, id, if (+9 more)
 
-### Community 30 - "format.ts"
+### Community 30 - "round3"
 Cohesion: 0.21
 Nodes (12): 2. Key components and responsibilities, holdsSelected, {
 		number,
@@ -259,7 +258,7 @@ Nodes (12): 2. Key components and responsibilities, holdsSelected, {
 Cohesion: 0.21
 Nodes (10): Disk space, Files, Gotchas, DiskSpace, execFileAsync, getCachedDiskSpace(), getDiskSpaceError(), refresh() (+2 more)
 
-### Community 32 - "env"
+### Community 32 - "inputs"
 Cohesion: 0.06
 Nodes (33): required, type, required, defaults, run, env, BODY, BRANCH (+25 more)
 
@@ -302,11 +301,11 @@ Nodes (7): outputs, runs-on, timeout-minutes, jobs, code, agent, stop
 Cohesion: 0.29
 Nodes (7): review, verdict, if, needs, outputs, runs-on, timeout-minutes
 
-### Community 44 - "finalize-upload.ts"
+### Community 44 - "webdav.ts"
 Cohesion: 0.22
 Nodes (19): Behavior, Files, Storage (WebDAV), 3. Public interfaces, Exported library functions, HTTP endpoints, Load and action shapes, storage() (+11 more)
 
-### Community 45 - "files/+page.server.ts"
+### Community 45 - "cabinet-access.ts"
 Cohesion: 0.14
 Nodes (21): Request flow, Behavior, Gotchas, Permissions, Gotchas, Resolved (path security fixes, 2026-12-04), ACCESS_RANK, LoadedGrant (+13 more)
 
@@ -322,11 +321,11 @@ Nodes (10): Files, Gotchas, Upload pipeline, ChunkTransfer, basenameOf(), Confli
 Cohesion: 0.13
 Nodes (9): svelte@^5.51.0, svelte, Change, Edit, Sheet, Spot, View, addPicks() (+1 more)
 
-### Community 49 - "cabinet-access.ts"
+### Community 49 - "cabinet-index.ts"
 Cohesion: 0.14
 Nodes (15): @sveltejs/kit, Access, accessOf(), level(), diskUse(), grantsOf, list(), openFolder() (+7 more)
 
-### Community 50 - "init/+server.ts"
+### Community 50 - "Exported library functions"
 Cohesion: 0.20
 Nodes (11): 7. Non-obvious behavior / gotchas, cleanupStaleTransfers(), isComplete(), isValidTransferId(), receivedChunks(), resolveUploadPath(), cleanupStaleSessions(), namesIn() (+3 more)
 
@@ -334,7 +333,7 @@ Nodes (11): 7. Non-obvious behavior / gotchas, cleanupStaleTransfers(), isComple
 Cohesion: 0.50
 Nodes (4): Database, Files, Gotchas, Tables
 
-### Community 52 - "finalize-upload.ts"
+### Community 52 - "upload-state.ts"
 Cohesion: 0.32
 Nodes (12): Upload pipeline (end to end), Decisions, Behavior, claimFinalize(), markDone(), streamChunksInOrder(), existingNames(), FinalizeCtx (+4 more)
 
@@ -355,7 +354,7 @@ Nodes (13): art, at, {
 		onback
 	}, AccordionGeometry, ACCORDIONS, Box, lifted, page (+5 more)
 
-### Community 56 - "Sheet.svelte"
+### Community 56 - "UI / client-side slice"
 Cohesion: 0.13
 Nodes (16): Contents, hash(), stagger(), at, cls, column, crumbs, date() (+8 more)
 
@@ -367,7 +366,7 @@ Nodes (6): progressStream(), getOrCreateUploadSession(), UploadEvent, uploads, U
 Cohesion: 0.13
 Nodes (10): 1. Purpose, 4. Data models (client state), 5. Dependencies, 6. Conventions and patterns, 7. Non-obvious behavior / gotchas, 8. Open questions, UI / client-side slice, Stopped (+2 more)
 
-### Community 59 - "parentOf"
+### Community 59 - "files/+page.server.ts"
 Cohesion: 0.24
 Nodes (11): changed(), choose(), menu(), onkeydown(), preview, step(), up(), itemOf() (+3 more)
 
@@ -375,11 +374,11 @@ Nodes (11): changed(), choose(), menu(), onkeydown(), preview, step(), up(), ite
 Cohesion: 0.20
 Nodes (3): { data, form }, pending, { data, params }
 
-### Community 62 - "Admin dashboard"
+### Community 62 - "permission"
 Cohesion: 0.40
 Nodes (5): Admin dashboard, Behavior, Files, Gotchas, Interfaces
 
-### Community 63 - "Codebase context"
+### Community 63 - "eslint-config-prettier"
 Cohesion: 0.50
 Nodes (4): Codebase context, Files, How to keep it updated, How to use
 
@@ -388,8 +387,8 @@ Cohesion: 0.06
 Nodes (29): acts, { at }, barred, broken, by, COLUMNS, counter, cursor (+21 more)
 
 ### Community 68 - "architecture.md"
-Cohesion: 0.13
-Nodes (10): volumes, pgdata, Business rules, Domain, Domain Glossary (CONTEXT.md), Glossary (summary), README, App (+2 more)
+Cohesion: 0.10
+Nodes (13): volumes, pgdata, Business rules, Domain, Domain Glossary (CONTEXT.md), Glossary (summary), README, App (+5 more)
 
 ### Community 70 - "Server-side slice (hooks, $lib, server routes, config)"
 Cohesion: 0.09
@@ -399,19 +398,15 @@ Nodes (23): Auth and identity, Behavior, Files, Gotchas, 1. Purpose of the slice
 Cohesion: 0.33
 Nodes (5): Finish, Handoff: file cabinet and explorer, Known gaps, Testing, Where things stand
 
-### Community 77 - "File cabinet"
+### Community 77 - "next"
 Cohesion: 0.50
 Nodes (4): Behavior, File cabinet, Files, URL
-
-### Community 78 - "HelpOverlay.svelte"
-Cohesion: 0.50
-Nodes (3): { canEdit, onclose }, closeBtn, keys
 
 ### Community 81 - "Survey (Phase 1)"
 Cohesion: 0.25
 Nodes (7): Entry points, Existing docs, graphify-out, Size, Stack, Survey (Phase 1), Top-level layout
 
-### Community 84 - "RequestFolder.svelte"
+### Community 84 - "@sveltejs/adapter-node"
 Cohesion: 0.33
 Nodes (4): busy, { files, pending }, name, problem
 
@@ -431,16 +426,16 @@ Nodes (7): Behavior, File browser UI, Gotchas, Keyboard model (explorer), Which 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `jobs` connect `code` to `env`, `publish`, `check`, `finish`, `review`?**
-  _High betweenness centrality (0.100) - this node is a cross-community bridge._
+- **Why does `jobs` connect `jobs` to `decide.ts`?**
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._
 - **Are the 12 inferred relationships involving `getAccessLevel()` (e.g. with `Code patterns` and `Business rules`) actually correct?**
   _`getAccessLevel()` has 12 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-5987`, `Access Level`, `Folder` to the rest of the system?**
   _12 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `model.test.ts` be split into smaller, more focused modules?**
+- **Should `model.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.10846560846560846 - nodes in this community are weakly interconnected._
-- **Why does `jobs` connect `round2` to `decide.ts`?**
-  _High betweenness centrality (0.061) - this node is a cross-community bridge._
+- **Why does `jobs` connect `code` to `inputs`, `publish`, `check`, `finish`, `review`?**
+  _High betweenness centrality (0.064) - this node is a cross-community bridge._
 - **Are the 23 inferred relationships involving `Exported library functions` (e.g. with `claimFinalize()` and `cleanupStaleTransfers()`) actually correct?**
   _`Exported library functions` has 23 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CloudFiles.svelte` be split into smaller, more focused modules?**
