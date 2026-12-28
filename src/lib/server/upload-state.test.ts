@@ -1,5 +1,13 @@
 import { test, expect } from 'bun:test';
-import { emitUploadEvent, getOrCreateUploadSession, uploads } from './upload-state';
+import {
+	emitUploadEvent,
+	getOrCreateUploadSession,
+	touchUploadSession,
+	cleanupStaleSessions,
+	uploads
+} from './upload-state';
+
+const stale = () => Date.now() - 31 * 60 * 1000;
 
 test('the first login is bound to the session and any other login is refused', () => {
 	const session = getOrCreateUploadSession('id-bind', 'alice');
@@ -45,4 +53,28 @@ test('saving events stay bounded when several files interleave', () => {
 		{ type: 'saving', filename: 'a.iso', written: 100, total: 100 },
 		{ type: 'saving', filename: 'b.iso', written: 100, total: 100 }
 	]);
+});
+
+test('a long upload keeps its session through cleanup and still gets complete', () => {
+	const id = 'id-long-upload';
+	const session = getOrCreateUploadSession(id, 'alice')!;
+	session.createdAt = stale();
+	session.lastActivity = stale();
+
+	touchUploadSession(id);
+	cleanupStaleSessions();
+	emitUploadEvent(id, { type: 'complete' });
+
+	expect(uploads.get(id)).toBe(session);
+	expect(session.events).toContainEqual({ type: 'complete' });
+});
+
+test('an idle session over 30 minutes is removed by cleanup', () => {
+	const id = 'id-idle-cleanup';
+	const session = getOrCreateUploadSession(id, 'alice')!;
+	session.lastActivity = stale();
+
+	cleanupStaleSessions();
+
+	expect(uploads.has(id)).toBe(false);
 });

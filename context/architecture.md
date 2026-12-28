@@ -60,7 +60,7 @@ Detail: [upload-pipeline.md](modules/upload-pipeline.md).
 | `cachedToken` | [hooks.server.ts](../src/hooks.server.ts) | Unused |
 | WebDAV auth header | [cloud/file/+server.ts](../src/routes/cloud/file/+server.ts) | Rebuilt at module load |
 
-Stale transfers and sessions (30 min) are purged opportunistically on each upload init, not by a timer. State assumes a single process; multiple instances would break it.
+Stale transfers and sessions are purged opportunistically on each upload init, not by a timer: entries expire 30 min after their last activity (init/resume, accepted chunk, or emitted event), and a transfer being saved (`finalizing` and not `done`) is never removed. State assumes a single process; multiple instances would break it.
 
 ## Deployment shape
 

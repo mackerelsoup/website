@@ -20,11 +20,20 @@ export const uploads = new Map<string, UploadSession>()
 // The first caller's login is bound to the session; any other login gets null.
 export function getOrCreateUploadSession(id: string, login: string): UploadSession | null {
 	const existing = uploads.get(id)
-	if (existing) return existing.login === login ? existing : null
+	if (existing) {
+		if (existing.login !== login) return null
+		existing.lastActivity = Date.now()
+		return existing
+	}
 	const now = Date.now()
 	const session: UploadSession = { login, events: [], emitter: new EventEmitter(), createdAt: now, lastActivity: now }
 	uploads.set(id, session)
 	return session
+}
+
+export function touchUploadSession(id: string): void {
+	const session = uploads.get(id)
+	if (session) session.lastActivity = Date.now()
 }
 
 export function emitUploadEvent(id: string, event: UploadEvent): void {
