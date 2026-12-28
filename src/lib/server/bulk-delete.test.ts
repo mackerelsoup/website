@@ -33,8 +33,9 @@ test('one failing item names it and the rest stay deleted', async () => {
 
 test('several failing items are all named, in input order', async () => {
 	const { del } = storage(['/a/1', '/a/3']);
-	expect(await deleteManyItems(['/a/1', '/a/2', '/a/3', '/a/4'], [true, false, true, false], del))
-		.toEqual(['1', '3']);
+	expect(
+		await deleteManyItems(['/a/1', '/a/2', '/a/3', '/a/4'], [true, false, true, false], del)
+	).toEqual(['1', '3']);
 });
 
 test('a batch where everything fails names every item', async () => {

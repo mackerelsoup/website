@@ -11,7 +11,11 @@ import { normalizePath } from '$lib/server/path-utils';
 // Auth is enforced for this whole subtree in hooks.server.ts.
 export const load: PageServerLoad = async () => {
 	const [requests, folders, permissions] = await Promise.all([
-		db.select().from(folderRequest).where(eq(folderRequest.status, 'pending')).orderBy(asc(folderRequest.createdAt)),
+		db
+			.select()
+			.from(folderRequest)
+			.where(eq(folderRequest.status, 'pending'))
+			.orderBy(asc(folderRequest.createdAt)),
 		db.select().from(folder).orderBy(asc(folder.path)),
 		listPermissions()
 	]);
@@ -57,7 +61,8 @@ export const actions: Actions = {
 	grant: async ({ request }) => {
 		const form = await request.formData();
 		const access = form.get('access');
-		if (access !== 'view' && access !== 'edit') return fail(400, { message: 'Invalid access level' });
+		if (access !== 'view' && access !== 'edit')
+			return fail(400, { message: 'Invalid access level' });
 		const path = normalizePath(String(form.get('path') ?? ''));
 		return attempt(() => grantAccess(path, String(form.get('login') ?? ''), access));
 	}

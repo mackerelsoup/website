@@ -22,7 +22,10 @@ export function hasRawSeparator(s: string): boolean {
  */
 export function isSafePath(path: string): boolean {
 	if (!path.startsWith('/') || path.includes('//') || hasRawSeparator(path)) return false;
-	return !path.trim().split('/').some((s) => s === '.' || s === '..');
+	return !path
+		.trim()
+		.split('/')
+		.some((s) => s === '.' || s === '..');
 }
 
 /** A rename target: one path segment, otherwise any character. */
