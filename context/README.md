@@ -33,5 +33,4 @@ Single source of truth for agents working in this repo (`zt`): a SvelteKit file 
 ## How to keep it updated
 
 - When a change affects architecture, interfaces, conventions or decisions, update the relevant file here in the same change.
-- Refresh the code graph with `graphify update .`. The graph lives in `context/graphify-out/` (via the `GRAPHIFY_OUT` env var set in `.claude/settings.json`).
 - Only link paths that exist; describe rather than paste code; never record secrets or env values (names only).
