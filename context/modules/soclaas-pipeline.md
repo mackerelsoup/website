@@ -36,6 +36,7 @@ Versions are pinned in `soclaas-round.yml` (`OPENCODE_VERSION`, `CLAUDE_CODE_VER
 - The verdict also carries `changes` (what and why), `resolution` (how it meets the issue, and any criterion it misses) and `impact` (Markdown) for the PR description. `parseVerdict` ignores them, so a missing summary never fails a round; the PR keeps the placeholder between the `<!-- soclaas-summary -->` markers until a review returns one.
 - Stop the run (nothing published) if the patch contains the SoCLaaS key or touches `.github/workflows/`.
 - Flagged sensitive groups: agent instructions and settings, GitHub configuration (includes `scripts/soclaas/`), deploy script, env files, dependencies, build/lint/database config, migrations, authentication and permissions. Renames flag if either side is sensitive.
+- The reviewer must trace every risk it notices and report it in `findings` or drop it, because `impact` never triggers a round. PR #53 passed with an unchecked hang noted only in `impact`.
 - Without a PR, the result comment and `needs-human` label go on the issue.
 
 ## Repo setup (owner, before the first run)
