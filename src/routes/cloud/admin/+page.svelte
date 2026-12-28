@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 
 	let { data, form }: PageProps = $props();
@@ -14,8 +15,10 @@
 		({ cancel }) => {
 			if (confirmMessage && !confirm(confirmMessage)) return cancel();
 			pending = true;
-			return async ({ update }) => {
+			return async ({ result, update }) => {
 				try {
+					// update() reloads only on success, but a refusal often means the list is out of date
+					if (result.type === 'failure') await invalidateAll();
 					await update();
 				} finally {
 					pending = false;

@@ -17,14 +17,7 @@
 
 ## Gotchas
 
-- `0000` is a baseline. A database created via `db:push` must have it marked as applied before `db:migrate`, or 0000 runs again and fails because the tables exist. Drizzle only compares `created_at` with `when` in [_journal.json](../../drizzle/meta/_journal.json); the hash is not checked:
-
-  ```sql
-  CREATE SCHEMA IF NOT EXISTS drizzle;
-  CREATE TABLE IF NOT EXISTS drizzle.__drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint);
-  INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
-  SELECT '0000_rich_dust (baseline)', 1789786451422
-  WHERE NOT EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations);
-  ```
-- [0001](../../drizzle/0001_database_integrity.sql) deletes the legacy NULL-login grants and drops `folder.label`. Deploy the matching code first: versions before #48 need those grants to open `/cloud`, and older code still selects `label`.
+- `0000` is a baseline. A database created via `db:push` must have it marked as applied with [baseline.sql](../../drizzle/baseline.sql) before `db:migrate`, or 0000 runs again and fails because the tables exist.
+- [0001](../../drizzle/0001_database_integrity.sql) deletes the legacy NULL-login grants and drops `folder.label`. Back up, deploy the matching code and check that `/cloud` opens before migrating: versions before #48 need those grants to open `/cloud`, and older code still selects `label`.
+- [deploy.ps1](../../deploy.ps1) does not copy `drizzle/` or `drizzle.config.ts`, so run `db:migrate` from a checkout whose `DATABASE_URL` points at the target database.
 - Scripts: [conventions.md](../conventions.md).

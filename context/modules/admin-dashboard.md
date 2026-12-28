@@ -15,7 +15,7 @@
 ## Behavior
 
 - The approve path input is prefilled `/<requestedName>` and editable; the admin-supplied path is what gets provisioned.
-- Deny and revoke confirm with browser `confirm()`; a single `pending` flag disables all buttons during a submit.
+- Deny and revoke confirm with browser `confirm()`; a single `pending` flag disables all buttons during a submit. The lists reload after a refusal too, so a request someone else resolved disappears.
 - `grant` requires a login. The `view` every identity has on the Protected Roots is built into the code, not a row this dashboard manages.
 
 ## Gotchas
