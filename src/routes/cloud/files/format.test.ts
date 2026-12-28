@@ -1,10 +1,5 @@
 import { test, expect } from 'bun:test';
-import {
-	formatBytes,
-	formatModified,
-	isImage,
-	neighborImages
-} from './format';
+import { formatBytes, formatModified, isImage, neighborImages } from './format';
 
 test('formatBytes', () => {
 	expect(formatBytes(512)).toBe('512 B');

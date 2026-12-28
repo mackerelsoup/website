@@ -54,12 +54,14 @@ export async function loadGrants(login: string | undefined | null): Promise<Load
 }
 
 //** Get the access level for a particular `login` and `path` */
-export async function getAccessLevel(login: string | undefined | null, path: string): Promise<string | null> {
-	if (!login || !isSafePath(path)) return null
+export async function getAccessLevel(
+	login: string | undefined | null,
+	path: string
+): Promise<string | null> {
+	if (!login || !isSafePath(path)) return null;
 
 	return resolveAccessLevel(await loadGrants(login), login, path);
 }
-
 
 /** `db` or a transaction handle, so callers can make a grant part of a larger atomic operation. */
 type Executor = Pick<typeof db, 'query' | 'insert'>;
@@ -75,7 +77,7 @@ export async function grantAccess(
 	const login = tailscaleLogin.trim();
 	if (!login) throw new Error('tailscaleLogin is required');
 
-  //there should only be one folder per path
+	//there should only be one folder per path
 	const folderRow = await tx.query.folder.findFirst({
 		where: eq(folder.path, path)
 	});

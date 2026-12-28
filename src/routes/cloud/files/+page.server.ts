@@ -170,7 +170,9 @@ export const actions: Actions = {
 		const names = paths.map((p) => p.slice(p.lastIndexOf('/') + 1));
 		const twice = names.find((n, i) => names.indexOf(n) !== i);
 		if (twice) {
-			return fail(400, { message: `More than one item is called “${twice}”. Move them separately.` });
+			return fail(400, {
+				message: `More than one item is called “${twice}”. Move them separately.`
+			});
 		}
 
 		// like deleteMany: refuse the whole batch before moving any of it
@@ -221,17 +223,17 @@ export const actions: Actions = {
 		};
 	},
 
-  createFolder: async ({ request, locals }) => {
-          const form = await request.formData();
-          const parent = form.get('returnPath') as string;
+	createFolder: async ({ request, locals }) => {
+		const form = await request.formData();
+		const parent = form.get('returnPath') as string;
 
-          const result = validateFolderName(form.get('name'));
-          if (!result.ok) return fail(400, { message: result.message });
+		const result = validateFolderName(form.get('name'));
+		if (!result.ok) return fail(400, { message: result.message });
 
-          // access is checked against the parent, never trusting the client for anything else
-          if ((await getAccessLevel(locals.tailscaleIdentity?.login, parent)) !== 'edit') {
-                  return fail(403, { message: 'Forbidden' });
-          }
+		// access is checked against the parent, never trusting the client for anything else
+		if ((await getAccessLevel(locals.tailscaleIdentity?.login, parent)) !== 'edit') {
+			return fail(403, { message: 'Forbidden' });
+		}
 
 		const path = `${parent === '/' ? '' : parent}/${result.name}`;
 		try {
@@ -245,8 +247,7 @@ export const actions: Actions = {
 			return fail(502, { message: 'could not create the folder' });
 		}
 		return { success: true };
-  },
-
+	}
 };
 
 /** Folders without a cabinet of their own. Everything else has moved to `/cloud`. */

@@ -2,7 +2,7 @@ import type { Handle } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { isAdminRoute, isValidAdminAuth } from '$lib/server/admin-auth';
-import '$lib/server/disk-space'
+import '$lib/server/disk-space';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	// Admin dashboard: its own Basic-auth credentials, separate from Tailscale identity.

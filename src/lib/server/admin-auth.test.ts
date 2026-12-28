@@ -21,7 +21,9 @@ test('rejects missing, non-Basic or malformed headers', () => {
 	expect(isValidAdminAuth(null, 'root', 'hunter2')).toBe(false);
 	expect(isValidAdminAuth('Bearer abc', 'root', 'hunter2')).toBe(false);
 	expect(isValidAdminAuth('Basic !!!notbase64', 'root', 'hunter2')).toBe(false);
-	expect(isValidAdminAuth('Basic ' + Buffer.from('no-colon').toString('base64'), 'root', 'hunter2')).toBe(false);
+	expect(
+		isValidAdminAuth('Basic ' + Buffer.from('no-colon').toString('base64'), 'root', 'hunter2')
+	).toBe(false);
 });
 
 test('fails closed when credentials are not configured', () => {

@@ -37,54 +37,81 @@
 	{#if data.requests.length === 0}
 		<p class="empty">no pending requests</p>
 	{:else}
-		<div class="table-wrap"><table>
+		<div class="table-wrap">
+			<table>
+				<thead>
+					<tr
+						><th scope="col">requester</th><th scope="col">requested name</th><th scope="col"
+							>created</th
+						><th scope="col"><span class="sr">actions</span></th></tr
+					>
+				</thead>
+				<tbody>
+					{#each data.requests as r (r.id)}
+						<tr>
+							<td>{r.tailscaleLogin}</td>
+							<td>{r.requestedName}</td>
+							<td>{r.createdAt.toLocaleString()}</td>
+							<td>
+								<form method="POST" action="?/approve" use:enhance={submit()} class="inline">
+									<input type="hidden" name="id" value={r.id} />
+									<input name="path" value={`/${r.requestedName}`} aria-label="folder path" />
+									<button class="primary" disabled={pending} aria-label="approve {r.requestedName}"
+										>approve</button
+									>
+								</form>
+								<form
+									method="POST"
+									action="?/deny"
+									use:enhance={submit(`Deny ${r.tailscaleLogin}'s request for ${r.requestedName}?`)}
+									class="inline"
+								>
+									<input type="hidden" name="id" value={r.id} />
+									<button class="danger" disabled={pending} aria-label="deny {r.requestedName}"
+										>deny</button
+									>
+								</form>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
+
+	<h2>grants</h2>
+	<div class="table-wrap">
+		<table>
 			<thead>
-				<tr><th scope="col">requester</th><th scope="col">requested name</th><th scope="col">created</th><th scope="col"><span class="sr">actions</span></th></tr>
+				<tr
+					><th scope="col">folder</th><th scope="col">login</th><th scope="col">access</th><th
+						scope="col"><span class="sr">actions</span></th
+					></tr
+				>
 			</thead>
 			<tbody>
-				{#each data.requests as r (r.id)}
+				{#each data.grants as g (g.id)}
 					<tr>
-						<td>{r.tailscaleLogin}</td>
-						<td>{r.requestedName}</td>
-						<td>{r.createdAt.toLocaleString()}</td>
+						<td>{g.path}</td>
+						<td>{g.login}</td>
+						<td>{g.access}</td>
 						<td>
-							<form method="POST" action="?/approve" use:enhance={submit()} class="inline">
-								<input type="hidden" name="id" value={r.id} />
-								<input name="path" value={`/${r.requestedName}`} aria-label="folder path" />
-								<button class="primary" disabled={pending} aria-label="approve {r.requestedName}">approve</button>
-							</form>
-							<form method="POST" action="?/deny" use:enhance={submit(`Deny ${r.tailscaleLogin}'s request for ${r.requestedName}?`)} class="inline">
-								<input type="hidden" name="id" value={r.id} />
-								<button class="danger" disabled={pending} aria-label="deny {r.requestedName}">deny</button>
+							<form
+								method="POST"
+								action="?/revoke"
+								use:enhance={submit(`Revoke ${g.login}'s ${g.access} access to ${g.path}?`)}
+							>
+								<input type="hidden" name="id" value={g.id} />
+								<button class="danger" disabled={pending} aria-label="revoke {g.login} on {g.path}"
+									>revoke</button
+								>
 							</form>
 						</td>
 					</tr>
 				{/each}
 			</tbody>
-		</table></div>
-	{/if}
-
-	<h2>grants</h2>
-	<div class="table-wrap"><table>
-		<thead>
-			<tr><th scope="col">folder</th><th scope="col">login</th><th scope="col">access</th><th scope="col"><span class="sr">actions</span></th></tr>
-		</thead>
-		<tbody>
-			{#each data.grants as g (g.id)}
-				<tr>
-					<td>{g.path}</td>
-					<td>{g.login}</td>
-					<td>{g.access}</td>
-					<td>
-						<form method="POST" action="?/revoke" use:enhance={submit(`Revoke ${g.login}'s ${g.access} access to ${g.path}?`)}>
-							<input type="hidden" name="id" value={g.id} />
-							<button class="danger" disabled={pending} aria-label="revoke {g.login} on {g.path}">revoke</button>
-						</form>
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table></div>
+		</table>
+	</div>
 	{#if data.grants.length === 0}<p class="empty">no grants yet</p>{/if}
 
 	<h2>add grant</h2>

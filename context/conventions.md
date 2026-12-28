@@ -20,7 +20,7 @@ Runes throughout: `$props`, `$state`, `$derived`, `$effect`, `$effect.pre`, `$bi
 
 ## Styling
 
-Scoped `<style lang="scss">` with CSS custom properties; Tailwind is imported ([layout.css](../src/routes/layout.css)) but utility classes appear mainly in Offline.svelte. Two looks: global tokens in layout.css (admin, no-access), and the file pages' dark brown with brass accents, in [files.scss](../src/lib/cabinet/files.scss) and the components. Icons are SVG paths in [icons.ts](../src/lib/cabinet/icons.ts), no icon library. Phone layout below 760 px. Prettier: tabs, single quotes, no trailing commas, width 100 ([.prettierrc](../.prettierrc)); some files are mixed. ESLint flat config: [eslint.config.js](../eslint.config.js).
+Scoped `<style lang="scss">` with CSS custom properties; Tailwind is imported ([layout.css](../src/routes/layout.css)) but utility classes appear mainly in Offline.svelte. Two looks: global tokens in layout.css (admin, no-access), and the file pages' dark brown with brass accents, in [files.scss](../src/lib/cabinet/files.scss) and the components. Icons are SVG paths in [icons.ts](../src/lib/cabinet/icons.ts), no icon library. Phone layout below 760 px. Prettier: tabs, single quotes, no trailing commas, width 100, line endings `auto` ([.prettierrc](../.prettierrc)). ESLint flat config: [eslint.config.js](../eslint.config.js).
 
 ## Testing
 

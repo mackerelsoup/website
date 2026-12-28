@@ -4,7 +4,9 @@
 	let { data }: PageProps = $props();
 	// read history after hydration so server and client render the same markup first
 	let canGoBack = $state(false);
-	$effect(() => { canGoBack = window.history.length > 1; });
+	$effect(() => {
+		canGoBack = window.history.length > 1;
+	});
 </script>
 
 <div class="no-access">
