@@ -1,6 +1,8 @@
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll, preloadData } from '$app/navigation';
 import { page } from '$app/state';
+import { untrack } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 import { addPicks, folderHref, inside, nameOf, parentOf, type Entry, type Holds } from './model';
 
 export interface Item {
@@ -355,11 +357,16 @@ export class Files {
 	}
 
 	// --- what folders hold ---
-	private asked = new Set<string>();
+	private asked = new SvelteSet<string>();
+	/** Whether everything below `path` is being counted right now. */
+	counting(path: string) {
+		return this.asked.has(`true${path}`);
+	}
 	async count(paths: string[], deep: boolean, signal?: AbortSignal) {
 		const key = (p: string) => `${deep}${p}`;
 		const known = () => (deep ? this.heldDeep : this.held);
-		const want = paths.filter((p) => !known().has(p) && !this.asked.has(key(p)));
+		// untracked: an effect that counts must not run again just because a count failed
+		const want = paths.filter((p) => !known().has(p) && !untrack(() => this.asked.has(key(p))));
 		if (!want.length) return;
 		const release = () => want.forEach((p) => this.asked.delete(key(p)));
 		want.forEach((p) => this.asked.add(key(p)));

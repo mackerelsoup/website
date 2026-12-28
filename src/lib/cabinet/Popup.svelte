@@ -96,9 +96,15 @@
 			.join(', ');
 	});
 
+	// the answer is usually quick, so its place stays blank first rather than showing other words
+	const waiting = $derived(
+		sheet?.kind === 'delete' && dirs.some((d) => !files.heldDeep.has(d) && files.counting(d))
+	);
+
 	function whatGoes(items: Item[]): string {
 		const last = 'This can’t be undone.';
 		if (!dirs.length) return last;
+		if (waiting) return `Counting… ${last}`;
 		const held = dirs.map((d) => files.heldDeep.get(d));
 		if (!held.every((h): h is Holds => !!h))
 			return `Folders are deleted with everything in them. ${last}`;
@@ -238,12 +244,12 @@
 			>
 				{#if bottom}
 					<h2>{title}</h2>
-					{#if sub}<p>{sub}</p>{/if}
+					{#if sub}<p class:waiting>{sub}</p>{/if}
 					<div class="list">{@render list(18)}</div>
 					{#if sheet.kind === 'delete'}<div class="pair">{@render choice()}</div>{/if}
 				{:else if sheet.kind === 'delete'}
 					<h2>{title}</h2>
-					<p>{sub}</p>
+					<p class:waiting>{sub}</p>
 					<div class="pair">{@render choice()}</div>
 				{:else}
 					{@render list(17)}
@@ -294,6 +300,15 @@
 		line-height: 19px;
 		color: #a8a194;
 		overflow-wrap: anywhere;
+	}
+	.waiting {
+		// a delay, not motion, so it also holds with reduced motion
+		animation: cab-wait 500ms step-end !important;
+	}
+	@keyframes cab-wait {
+		from {
+			visibility: hidden;
+		}
 	}
 	.pair {
 		display: grid;
