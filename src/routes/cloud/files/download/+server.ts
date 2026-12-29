@@ -1,11 +1,11 @@
-import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { loadGrants, resolveAccessLevel } from '$lib/server/permissions';
 import { prepareDownload, type Download } from '$lib/server/download';
 import { listDirectory, readFileStream } from '$lib/webdav';
+import { WEBDAV_PASSWORD, WEBDAV_URL, WEBDAV_USERNAME } from '$lib/server/webdav-config';
 
-const WEBDAV = [WEBDAV_URL, 'homelab', WEBDAV_PASSWORD] as const;
+const WEBDAV = [WEBDAV_URL, WEBDAV_USERNAME, WEBDAV_PASSWORD] as const;
 
 /**
  * Download the posted `path` fields. With `?check` it only reports whether that would be refused, so

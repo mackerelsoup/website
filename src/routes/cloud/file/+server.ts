@@ -1,10 +1,8 @@
-import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getAccessLevel } from '$lib/server/permissions';
 import { encodePath } from '$lib/webdav';
-
-const WEBDAV_USERNAME = 'homelab';
+import { WEBDAV_PASSWORD, WEBDAV_URL, WEBDAV_USERNAME } from '$lib/server/webdav-config';
 const AUTH = `Basic ${Buffer.from(`${WEBDAV_USERNAME}:${WEBDAV_PASSWORD}`).toString('base64')}`;
 
 // Headers worth forwarding so Range/seek, caching and sizing keep working.

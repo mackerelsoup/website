@@ -1,4 +1,3 @@
-import { WEBDAV_PASSWORD, WEBDAV_URL } from '$env/static/private';
 import type { PageServerLoad, Actions } from './$types';
 import { moveItem, deleteItem, exists, createDirectory } from '$lib/webdav';
 import { redirect, fail } from '@sveltejs/kit';
@@ -15,11 +14,10 @@ import { canMoveInto, folderHref } from '$lib/cabinet/model';
 import { diskUse, openFolder, requireAccess } from '$lib/server/cabinet-access';
 import { folderRequestState } from '$lib/server/folder-admin';
 import { deleteManyItems } from '$lib/server/bulk-delete';
+import { WEBDAV_PASSWORD, WEBDAV_URL, WEBDAV_USERNAME } from '$lib/server/webdav-config';
 import { db } from '$lib/server/db';
 import { folder, folderRequest } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
-
-const WEBDAV_USERNAME: string = 'homelab';
 
 /** Redirect to the no-access page for a denied path, carrying the path along for context. */
 function denyRedirect(path: string): never {
