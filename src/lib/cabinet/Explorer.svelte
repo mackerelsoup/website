@@ -211,6 +211,8 @@
 		if (one && !cabinetFor(one.path))
 			return void files.count(one.directory ? [one.path] : [], false);
 		const paths = picked.filter((i) => i.directory).map((i) => i.path);
+		// one cabinet is prefetched on /cloud, or small enough to count straight away
+		if (one) return void files.count(paths, true);
 		const control = new AbortController();
 		const t = setTimeout(() => files.count(paths.slice(0, 100), true, control.signal), 500);
 		return () => {
