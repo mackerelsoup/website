@@ -175,12 +175,19 @@
 	$effect(() => {
 		if (!full && !narrow) return;
 		void files.epoch;
+		const top = at === '/cloud';
 		// ponytail: the first 200 folders only; count on scroll if longer lists turn up
 		const dirs = listing.flatMap((e) => (e.type === 'directory' ? e.filename : [])).slice(0, 200);
 		const control = new AbortController();
 		untrack(async () => {
 			for (let i = 0; i < dirs.length && !control.signal.aborted; i += 25)
 				await files.count(dirs.slice(i, i + 25), false, control.signal);
+			if (!top || narrow) return;
+			// one at a time: a batch shares one time limit and can return partial totals
+			for (const cabinet of dirs.filter((p) => cabinetFor(p))) {
+				if (control.signal.aborted) break;
+				await files.count([cabinet], true, control.signal);
+			}
 		});
 		return () => control.abort();
 	});
